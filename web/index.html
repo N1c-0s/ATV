@@ -180,6 +180,7 @@
 
 <dialog id="dFF">
   <h3 style="margin:0 0 8px">🔊 Module audio</h3>
+  <p style="margin:0 0 10px;line-height:1.45"><b>Pas de son sur les films ?</b> C'est normal sans ce module.</p>
   <p style="color:var(--mut);margin:0 0 10px;line-height:1.45">Beaucoup de films et de séries ont un son en <b>AC3, E-AC3 ou DTS</b> (Dolby), que la fenêtre de l'application ne sait pas lire.
   Le module audio (<b>FFmpeg</b>, logiciel libre de référence) convertit le son à la volée et permet de <b>choisir la piste audio</b>.</p>
   <p style="color:var(--mut);margin:0 0 10px;font-size:12.5px">Téléchargement unique d'environ 100 Mo depuis les builds officiels (github.com/BtbN/FFmpeg-Builds), installé dans ton dossier MonIPTV.</p>
@@ -665,8 +666,13 @@ function play(it) {
   status('▶ ' + title(it));
   if (!live && FF.installed) return probeThenPlay(it, token);
   playNative(it);
-  if (!live && FF.available && !FF.installed) watchSilence(it, token);
+  if (!live && FF.available && !FF.installed) {
+    watchSilence(it, token);
+    // Premier film ou épisode : on propose tout de suite le module audio (son Dolby très courant).
+    if (!ffAsked) { ffAsked = true; openFF(); }
+  }
 }
+let ffAsked = false;
 
 // Lecture directe dans la fenêtre (hls.js, mpegts.js ou lecteur intégré).
 function playNative(it, forced, startAt) {

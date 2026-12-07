@@ -628,7 +628,6 @@ func main() {
 			"--window-size=1300,800",
 			"--no-first-run", "--no-default-browser-check",
 			"--autoplay-policy=no-user-gesture-required",
-			"--enable-blink-features=AudioVideoTracks",
 			"--disable-features=msEdgeSidebarV2,msHubApps",
 		)
 		if cmd.Start() == nil {
