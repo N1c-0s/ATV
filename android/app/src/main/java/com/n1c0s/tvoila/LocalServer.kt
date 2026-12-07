@@ -1,4 +1,4 @@
-package com.n1c0s.moniptv
+package com.n1c0s.tvoila
 
 import android.content.Context
 import fi.iki.elonen.NanoHTTPD
@@ -74,7 +74,8 @@ class LocalServer(private val ctx: Context, private val recorder: Recorder) : Na
         return try {
             when (val path = s.uri) {
                 "/proxy" -> proxy(s)
-                "/api/ping", "/api/info" -> json(JSONObject().put("platform", "android"))
+                "/api/ping", "/api/info" -> json(JSONObject().put("platform", "android").put("author", "N1c-0s")
+                    .put("version", try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName } catch (_: Exception) { "" }))
                 "/api/config" -> configApi(s)
                 "/api/playlist" -> playlist(s)
                 "/api/record/start" -> {
@@ -84,6 +85,16 @@ class LocalServer(private val ctx: Context, private val recorder: Recorder) : Na
                 }
                 "/api/record/stop" -> { recorder.stop(bodyJson(s).anyCase("id").toLongOrNull() ?: -1); text(200, "") }
                 "/api/record/list" -> json(recorder.list())
+                "/api/schedule" -> json(Scheduler.list(ctx))
+                "/api/schedule/add" -> try { json(Scheduler.add(ctx, bodyJson(s))) } catch (e: IllegalArgumentException) { text(400, e.message ?: "programmation invalide") }
+                "/api/schedule/del" -> { Scheduler.delete(ctx, bodyJson(s).anyCase("id").toLongOrNull() ?: -1); text(200, "") }
+                "/api/resume" -> {
+                    if (s.method == Method.POST) {
+                        val p = bodyJson(s)
+                        json(ResumeStore.put(ctx, p.anyCase("url"), p.anyCase("pos").toDoubleOrNull() ?: 0.0,
+                            p.anyCase("dur").toDoubleOrNull() ?: 0.0, p.anyCase("name")))
+                    } else json(ResumeStore.all(ctx))
+                }
                 "/api/openfolder" -> { onOpenFolder?.invoke(); text(200, "") }
                 else -> asset(if (path == "/") "/index.html" else path)
             }

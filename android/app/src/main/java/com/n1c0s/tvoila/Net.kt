@@ -1,4 +1,4 @@
-package com.n1c0s.moniptv
+package com.n1c0s.tvoila
 
 import okhttp3.Call
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull

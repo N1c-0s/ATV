@@ -17,14 +17,21 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: '1.24'
+      - name: Icône et informations du fichier .exe
+        run: |
+          go install github.com/tc-hib/go-winres@latest
+          go-winres simply --arch amd64 --icon winres/icon.png --manifest gui \
+            --product-name "TVoilà" --file-description "TVoilà - lecteur IPTV" \
+            --company "N1c-0s" --copyright "© 2026 N1c-0s" --original-filename TVoila.exe \
+            --product-version 1.0.${{ github.run_number }}.0 --file-version 1.0.${{ github.run_number }}.0
       - name: Compiler
         run: |
           go vet ./...
-          GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -H=windowsgui" -o MonIPTV.exe .
+          GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -H=windowsgui -X main.version=1.0.${{ github.run_number }}" -o TVoila.exe .
       - uses: actions/upload-artifact@v4
         with:
-          name: MonIPTV-windows
-          path: MonIPTV.exe
+          name: TVoila-windows
+          path: TVoila.exe
 
   android:
     name: Android (.apk)
@@ -42,11 +49,11 @@ jobs:
         working-directory: android
         run: gradle assembleRelease --no-daemon --stacktrace
       - name: Renommer
-        run: cp android/app/build/outputs/apk/release/app-release.apk MonIPTV.apk
+        run: cp android/app/build/outputs/apk/release/app-release.apk TVoila.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: MonIPTV-android
-          path: MonIPTV.apk
+          name: TVoila-android
+          path: TVoila.apk
 
   release:
     name: Publication
@@ -59,11 +66,13 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.${{ github.run_number }}
-          name: MonIPTV 1.0.${{ github.run_number }}
+          name: TVoilà 1.0.${{ github.run_number }}
           make_latest: true
           body: |
-            - **MonIPTV.exe** : Windows 10/11, rien à installer.
-            - **MonIPTV.apk** : Android 8+ et Android TV.
+            - **TVoila.exe** : Windows 10/11, rien à installer.
+            - **TVoila.apk** : Android 8+ et Android TV.
+
+            TVoilà, créé par N1c-0s.
           files: |
-            MonIPTV.exe
-            MonIPTV.apk
+            TVoila.exe
+            TVoila.apk

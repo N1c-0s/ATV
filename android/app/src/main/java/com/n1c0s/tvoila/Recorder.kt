@@ -1,4 +1,4 @@
-package com.n1c0s.moniptv
+package com.n1c0s.tvoila
 
 import android.content.ContentValues
 import android.content.Context
@@ -42,6 +42,7 @@ class Recorder(private val ctx: Context) {
 
     @Synchronized fun list(): JSONArray = JSONArray().also { a -> recs.forEach { a.put(it.toJson()) } }
     @Synchronized fun active(): Int = recs.count { it.running }
+    @Synchronized fun isRunning(id: Long): Boolean = recs.any { it.id == id && it.running }
 
     @Synchronized fun stop(id: Long) {
         recs.find { it.id == id }?.let { it.cancelled = true; it.call.get()?.cancel() }
@@ -86,16 +87,16 @@ class Recorder(private val ctx: Context) {
             val v = ContentValues().apply {
                 put(MediaStore.Video.Media.DISPLAY_NAME, name)
                 put(MediaStore.Video.Media.MIME_TYPE, mime)
-                put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/MonIPTV")
+                put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/TVoila")
                 put(MediaStore.Video.Media.IS_PENDING, 1)
             }
             val uri = ctx.contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, v)
                 ?: throw IllegalStateException("impossible de créer le fichier")
             val os = ctx.contentResolver.openOutputStream(uri) ?: throw IllegalStateException("impossible d'écrire le fichier")
-            return Triple(os, uri, "Films/MonIPTV/$name")
+            return Triple(os, uri, "Films/TVoila/$name")
         }
         @Suppress("DEPRECATION")
-        val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "MonIPTV")
+        val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "TVoila")
         dir.mkdirs()
         val f = File(dir, name)
         return Triple(FileOutputStream(f), null, f.absolutePath)

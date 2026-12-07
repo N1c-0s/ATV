@@ -10,11 +10,11 @@ val copyWeb by tasks.registering(Copy::class) {
 }
 
 android {
-    namespace = "com.n1c0s.moniptv"
+    namespace = "com.n1c0s.tvoila"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.n1c0s.moniptv"
+        applicationId = "com.n1c0s.tvoila"
         minSdk = 26
         targetSdk = 35
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
@@ -57,6 +57,9 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer:1.5.0")
     implementation("androidx.media3:media3-exoplayer-hls:1.5.0")
     implementation("androidx.media3:media3-ui:1.5.0")
+    // Chromecast
+    implementation("androidx.media3:media3-cast:1.5.0")
+    implementation("androidx.mediarouter:mediarouter:1.7.0")
     // Décodage logiciel du son Dolby (AC3, E-AC3, DTS, TrueHD) quand le téléphone ne sait pas le faire
     implementation("org.jellyfin.media3:media3-ffmpeg-decoder:1.5.0+1")
 }

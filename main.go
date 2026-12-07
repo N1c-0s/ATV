@@ -1,4 +1,5 @@
-// MonIPTV — lecteur IPTV pour Windows, avec enregistrement des flux.
+// TVoilà — lecteur IPTV pour Windows, avec enregistrement des flux.
+// Créé par N1c-0s.
 // Un seul fichier source, bibliothèque standard Go uniquement.
 //
 // Fonctionnement : l'application lance un petit serveur local (127.0.0.1)
@@ -33,19 +34,20 @@ import (
 //go:embed web/*
 var webFiles embed.FS
 
+// Remplacée à la compilation (-ldflags "-X main.version=…").
+var version = "dev"
+
 // ---------------------------------------------------------------- config
 
-type Config struct {
-	Favs      []string          `json:"favs"`
-	Last      map[string]string `json:"last"`
-	UserAgent string            `json:"userAgent"`
-}
+// Config : réglages de l'interface (comptes, favoris, catégories masquées…),
+// conservés tels quels ; seul le User-Agent est lu par le moteur.
+type Config map[string]any
 
 const defaultUA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
 
 var (
 	cfgMu   sync.Mutex
-	cfg     = Config{UserAgent: defaultUA}
+	cfg     = Config{"userAgent": defaultUA, "favs": []any{}}
 	cfgPath string
 )
 
@@ -54,7 +56,12 @@ func appDir() string {
 	if err != nil {
 		d = "."
 	}
-	d = filepath.Join(d, "MonIPTV")
+	nd := filepath.Join(d, "TVoila")
+	// Reprise des réglages de l'ancienne version (MonIPTV) au premier lancement.
+	if _, err := os.Stat(nd); os.IsNotExist(err) {
+		os.Rename(filepath.Join(d, "MonIPTV"), nd)
+	}
+	d = nd
 	os.MkdirAll(d, 0o755)
 	return d
 }
@@ -62,10 +69,13 @@ func appDir() string {
 func loadConfig() {
 	cfgPath = filepath.Join(appDir(), "config.json")
 	if b, err := os.ReadFile(cfgPath); err == nil {
-		json.Unmarshal(b, &cfg)
+		var c Config
+		if json.Unmarshal(b, &c) == nil && c != nil {
+			cfg = c
+		}
 	}
-	if cfg.UserAgent == "" {
-		cfg.UserAgent = defaultUA
+	if ua, _ := cfg["userAgent"].(string); ua == "" {
+		cfg["userAgent"] = defaultUA
 	}
 }
 
@@ -77,7 +87,11 @@ func saveConfig() {
 func userAgent() string {
 	cfgMu.Lock()
 	defer cfgMu.Unlock()
-	return cfg.UserAgent
+	ua, _ := cfg["userAgent"].(string)
+	if ua == "" {
+		return defaultUA
+	}
+	return ua
 }
 
 // ---------------------------------------------------------------- HTTP client
@@ -217,7 +231,7 @@ var (
 
 func recordDir() string {
 	home, _ := os.UserHomeDir()
-	d := filepath.Join(home, "Videos", "MonIPTV")
+	d := filepath.Join(home, "Videos", "TVoila")
 	os.MkdirAll(d, 0o755)
 	return d
 }
@@ -460,6 +474,9 @@ func readJSON(r *http.Request, v any) error {
 var lastPing atomic.Int64
 
 func api(mux *http.ServeMux) {
+	mux.HandleFunc("/api/info", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, map[string]string{"platform": "windows", "version": version, "author": "N1c-0s"})
+	})
 	mux.HandleFunc("/api/ping", func(w http.ResponseWriter, r *http.Request) {
 		lastPing.Store(time.Now().Unix())
 	})
@@ -472,8 +489,11 @@ func api(mux *http.ServeMux) {
 				http.Error(w, err.Error(), 400)
 				return
 			}
-			if c.UserAgent == "" {
-				c.UserAgent = defaultUA
+			if c == nil {
+				c = Config{}
+			}
+			if ua, _ := c["userAgent"].(string); ua == "" {
+				c["userAgent"] = defaultUA
 			}
 			cfg = c
 			saveConfig()
@@ -587,14 +607,58 @@ func findBrowser() string {
 	return ""
 }
 
+// Ouvre la fenêtre de l'application et attend qu'elle soit fermée.
+func openWindow(addr string) {
+	if browser := findBrowser(); browser != "" {
+		cmd := exec.Command(browser,
+			"--app="+addr,
+			"--user-data-dir="+filepath.Join(appDir(), "fenetre"),
+			"--window-size=1360,840",
+			"--no-first-run", "--no-default-browser-check",
+			"--autoplay-policy=no-user-gesture-required",
+			"--disable-features=msEdgeSidebarV2,msHubApps",
+		)
+		if cmd.Start() == nil {
+			cmd.Wait()
+			return
+		}
+	}
+	// Pas d'Edge/Chrome : on ouvre le navigateur par défaut.
+	if runtime.GOOS == "windows" {
+		exec.Command("rundll32", "url.dll,FileProtocolHandler", addr).Start()
+	} else {
+		fmt.Println("Ouvrez", addr)
+	}
+}
+
 func main() {
 	loadConfig()
+
+	// Une seule copie de TVoilà à la fois : si elle tourne déjà (par exemple en
+	// arrière-plan pour un enregistrement programmé), on rouvre simplement sa fenêtre.
+	instFile := filepath.Join(appDir(), "instance.txt")
+	if b, err := os.ReadFile(instFile); err == nil {
+		old := "http://" + strings.TrimSpace(string(b)) + "/"
+		c := http.Client{Timeout: 1500 * time.Millisecond}
+		if resp, err := c.Get(old + "api/info"); err == nil {
+			resp.Body.Close()
+			if resp.StatusCode == 200 {
+				openWindow(old)
+				return
+			}
+		}
+	}
+
+	loadResume()
+	loadSchedules()
 
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		panic(err)
 	}
 	addr := "http://" + ln.Addr().String() + "/"
+	os.WriteFile(instFile, []byte(ln.Addr().String()), 0o600)
+	defer os.Remove(instFile)
 
 	mux := http.NewServeMux()
 	sub, _ := fs.Sub(webFiles, "web")
@@ -602,6 +666,8 @@ func main() {
 	mux.HandleFunc("/proxy", handleProxy)
 	api(mux)
 	ffAPI(mux)
+	resumeAPI(mux)
+	scheduleAPI(mux)
 
 	// Protection : seules les requêtes venant de notre propre fenêtre sont acceptées.
 	host := ln.Addr().String()
@@ -619,42 +685,16 @@ func main() {
 	go http.Serve(ln, guard)
 
 	lastPing.Store(time.Now().Unix())
-	browser := findBrowser()
-	if browser != "" {
-		profile := filepath.Join(appDir(), "fenetre")
-		cmd := exec.Command(browser,
-			"--app="+addr,
-			"--user-data-dir="+profile,
-			"--window-size=1300,800",
-			"--no-first-run", "--no-default-browser-check",
-			"--autoplay-policy=no-user-gesture-required",
-			"--disable-features=msEdgeSidebarV2,msHubApps",
-		)
-		if cmd.Start() == nil {
-			t0 := time.Now()
-			cmd.Wait()
-			if time.Since(t0) > 5*time.Second {
-				return // fenêtre fermée : on quitte
-			}
-			// Edge a rendu la main tout de suite (fenêtre déjà ouverte) :
-			// on reste actif tant que l'interface donne signe de vie.
-			waitForPings()
-			return
-		}
-	}
-	// Pas d'Edge/Chrome : on ouvre le navigateur par défaut.
-	if runtime.GOOS == "windows" {
-		exec.Command("rundll32", "url.dll,FileProtocolHandler", addr).Start()
-	} else {
-		fmt.Println("Ouvrez", addr)
-	}
+	openWindow(addr)
 	waitForPings()
 }
 
+// Après la fermeture de la fenêtre, TVoilà reste en arrière-plan tant qu'un
+// enregistrement est en cours ou programmé, puis se ferme toute seule.
 func waitForPings() {
 	for {
 		time.Sleep(10 * time.Second)
-		if time.Since(time.Unix(lastPing.Load(), 0)) > 3*time.Minute && !activeRecordings() {
+		if time.Since(time.Unix(lastPing.Load(), 0)) > 3*time.Minute && !activeRecordings() && !hasPendingSchedules() {
 			return
 		}
 	}

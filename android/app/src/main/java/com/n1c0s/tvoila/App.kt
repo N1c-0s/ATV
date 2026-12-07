@@ -1,4 +1,4 @@
-package com.n1c0s.moniptv
+package com.n1c0s.tvoila
 
 import android.app.Application
 import android.content.Intent

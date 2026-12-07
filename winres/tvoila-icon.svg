@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024"><rect width="1024" height="1024" rx="226" fill="#0B0E14"/>
+  <defs><linearGradient id="tb" gradientUnits="userSpaceOnUse" x1="0" y1="404" x2="0" y2="752">
+    <stop offset="0" stop-color="#5CA9FF"/><stop offset="1" stop-color="#3A8BF6"/></linearGradient></defs>
+  <g transform="translate(-28 -16)">
+    <path fill="url(#tb)" d="M300 404 H585 Q600 404 600 420 V484 Q600 500 585 500 H444 V640 Q444 690 404 716 L386 727 Q340 752 340 700 V500 H270 Q236 500 242 466 L250 440 Q260 404 300 404 Z"/>
+    <polygon points="575,432 575,660 745,546" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="52" stroke-linejoin="round"/>
+    <g stroke="#FF5C6C" stroke-width="36" stroke-linecap="round" fill="none">
+      <line x1="690" y1="372" x2="712" y2="306"/>
+      <line x1="742" y1="404" x2="796" y2="356"/>
+      <line x1="772" y1="456" x2="840" y2="452"/>
+    </g>
+  </g></svg>

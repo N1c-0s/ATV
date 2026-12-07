@@ -1,4 +1,4 @@
-package com.n1c0s.moniptv
+package com.n1c0s.tvoila
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -33,7 +33,7 @@ class RecordService : Service() {
                       else @Suppress("DEPRECATION") Notification.Builder(this)
         val n = builder
             .setSmallIcon(R.drawable.ic_notif)
-            .setContentTitle("MonIPTV")
+            .setContentTitle("TVoilà")
             .setContentText(if (active == 1) "1 enregistrement en cours" else "$active enregistrements en cours")
             .setOngoing(true)
             .setContentIntent(open)
@@ -45,7 +45,7 @@ class RecordService : Service() {
         }
         if (wake == null) {
             wake = getSystemService(PowerManager::class.java)
-                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "MonIPTV:rec").apply { acquire(12 * 60 * 60 * 1000L) }
+                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "TVoila:rec").apply { acquire(12 * 60 * 60 * 1000L) }
         }
         return START_NOT_STICKY
     }

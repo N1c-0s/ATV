@@ -1,47 +1,64 @@
-# MonIPTV
+<p align="center"><img src="brand/tvoila-logo-dark.png" alt="TVoilà" width="480"></p>
+
+# TVoilà
 
 Lecteur IPTV pour **Windows** et **Android / Android TV** : TV en direct, films et séries,
-avec enregistrement et téléchargement des flux.
+avec guide des programmes, reprise de lecture et enregistrement.
+
+**Créé par N1c-0s.**
+
+> TVoilà est uniquement un lecteur : il ne fournit, n'héberge ni ne vend aucune chaîne.
+> Chaque utilisateur est responsable des playlists et abonnements qu'il y ajoute.
 
 ## Télécharger
 
-Va dans **[Releases](../../releases/latest)** et prends :
+Va dans **[Releases](../../releases/latest)** :
 
-- `MonIPTV.exe` pour Windows 10/11 (rien à installer) ;
-- `MonIPTV.apk` pour Android 8 ou plus récent et Android TV.
+- `TVoila.exe` pour Windows 10/11 (rien à installer) ;
+- `TVoila.apk` pour Android 8 ou plus récent et Android TV.
 
 Chaque modification envoyée sur `main` recompile automatiquement les deux versions (onglet **Actions**).
 
 ## Fonctions
 
-- Connexion **Xtream Codes** (avec infos de l'abonnement) ou **playlist M3U** (lien ou fichier)
-- 3 catégories : **TV en direct**, **Films**, **Séries** (épisodes classés par saison)
-- Tris : derniers ajoutés, année, note, A → Z… et catégorie **Nouveautés (7 jours)**
-- **Choix de la piste audio** et lecture du son Dolby (AC3, E-AC3, DTS) sur Windows grâce au module
-  audio FFmpeg, téléchargé une seule fois à la demande (mode compatibilité avec barre de lecture)
-- Favoris, recherche, fenêtre de chargement détaillée avec messages d'erreur clairs
-- **Enregistrement** des chaînes en direct et **téléchargement** des films et épisodes
-  - Windows : `Vidéos\MonIPTV`
-  - Android : `Films/MonIPTV`
+- **Comptes** Xtream Codes (avec état de l'abonnement) ou playlists M3U, plusieurs comptes possibles
+- **Accueil** : reprendre la lecture, chaînes favorites avec programme en cours, nouveautés
+- **TV en direct, Films, Séries** (épisodes par saison), tris, favoris, catégorie « Nouveautés »
+- **Recherche globale** (Ctrl K) dans les chaînes, films et séries
+- **Guide des programmes** (Xtream) : émission en cours et suivante, programme de la journée
+- **Reprise de lecture** des films et épisodes, épisodes déjà vus
+- **Zapping** : Page ↑/↓ sur PC, flèches ou touches chaîne sur la télécommande, boutons ⏮ ⏭
+- **Catégories masquées** et **contrôle parental** par code PIN (catégories adultes verrouillées d'office)
+- **Enregistrement** des chaînes, **téléchargement** des films/épisodes, **enregistrement programmé** depuis le guide
+- **Choix de la piste audio** ; son Dolby (AC3/E-AC3/DTS) via FFmpeg (module téléchargé à la demande sur Windows, intégré sur Android)
+- **Chromecast** depuis le lecteur Android
+- Bouton **Actualiser la playlist** avec le nombre de nouveautés
+
+Enregistrements : `Vidéos\TVoila` (Windows), `Films/TVoila` (Android).
 
 ## Organisation du code
 
 ```
 web/          Interface partagée par Windows et Android (HTML/JS + hls.js + mpegts.js)
-main.go       Moteur Windows (Go, bibliothèque standard uniquement)
-ffmpeg.go     Module audio Windows : analyse des pistes et conversion du son (FFmpeg)
-android/      Application Android (Kotlin) : WebView + moteur local avec la même API
-docs/         Notes techniques (plan du portage Android)
+main.go       Moteur Windows (Go) : fenêtre, relais des flux, enregistrements
+ffmpeg.go     Module audio Windows (pistes, conversion du son)
+resume.go     Reprise de lecture
+schedule.go   Enregistrements programmés
+android/      Application Android (Kotlin) : WebView + moteur local avec la même API, lecteur Media3
+brand/        Logo, icônes et bannière (SVG et PNG)
+docs/         Notes techniques
 ```
 
 Les deux moteurs exposent la même API locale (`/api/config`, `/api/playlist`, `/proxy`,
-`/api/record/*`), ce qui permet de garder une seule interface.
+`/api/record/*`, `/api/resume`, `/api/schedule*`), ce qui permet de garder une seule interface.
 
 ## Compiler soi-même
 
 - **Windows** : installer [Go](https://go.dev/dl/), puis
-  `go build -ldflags "-H=windowsgui" -o MonIPTV.exe .`
+  `go build -ldflags "-H=windowsgui" -o TVoila.exe .`
 - **Android** : ouvrir le dossier `android/` dans Android Studio, puis *Build › Build APK*.
 
 La clé de signature de l'APK (`android/app/moniptv.keystore`) est dans le dépôt pour que
 les mises à jour s'installent par-dessus l'ancienne version. Le dépôt doit donc rester **privé**.
+
+© 2026 N1c-0s

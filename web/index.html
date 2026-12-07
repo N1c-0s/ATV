@@ -3,153 +3,282 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MonIPTV</title>
+<title>TVoilà</title>
+<link rel="icon" href="logo-mark.svg">
 <script src="hls.min.js"></script>
 <script src="mpegts.js"></script>
 <style>
-  :root { --bg:#111418; --panel:#1a1f26; --line:#2a313b; --txt:#e6e9ee; --mut:#8b95a3; --acc:#4f9dff; --red:#e5484d; }
+  @font-face { font-family:Inter; font-weight:400; src:url(fonts/inter-latin-400-normal.woff2) format('woff2'); }
+  @font-face { font-family:Inter; font-weight:600; src:url(fonts/inter-latin-600-normal.woff2) format('woff2'); }
+  @font-face { font-family:'Space Grotesk'; font-weight:600; src:url(fonts/space-grotesk-latin-600-normal.woff2) format('woff2'); }
+  @font-face { font-family:'Space Grotesk'; font-weight:700; src:url(fonts/space-grotesk-latin-700-normal.woff2) format('woff2'); }
+  :root { --bg:#0B0E14; --panel:#10141C; --card:#141924; --line:#1E2532; --line2:#2C3647; --txt:#E8ECF3; --mut:#8D98AB; --mut2:#6E7A8E;
+          --acc:#4F9DFF; --live:#FF5C6C; --red:#E5484D; --ok:#3DD68C; --head:'Space Grotesk', Inter, sans-serif; }
   * { box-sizing:border-box; }
-  body { margin:0; font:14px "Segoe UI", system-ui, sans-serif; background:var(--bg); color:var(--txt); height:100vh; display:flex; flex-direction:column; user-select:none; }
-  header { display:flex; gap:8px; align-items:center; padding:10px 14px; border-bottom:1px solid var(--line); background:var(--panel); }
-  header b { font-size:16px; margin-right:8px; }
-  header .sp { flex:1; }
-  input, select, button, textarea { font:inherit; color:var(--txt); background:#0d1014; border:1px solid var(--line); border-radius:6px; padding:7px 10px; }
-  button { cursor:pointer; background:var(--acc); border-color:var(--acc); color:#fff; }
-  button.sec { background:transparent; color:var(--txt); border-color:var(--line); }
-  button.rec { background:var(--red); border-color:var(--red); }
+  body { margin:0; font:14px Inter, "Segoe UI", system-ui, sans-serif; background:var(--bg); color:var(--txt); height:100vh; display:flex; user-select:none; overflow:hidden; }
+  h2 { font-family:var(--head); font-weight:600; font-size:21px; letter-spacing:-.01em; margin:0; }
+  input, select, button, textarea { font:inherit; color:var(--txt); background:var(--card); border:1px solid var(--line); border-radius:9px; padding:8px 11px; }
+  button { cursor:pointer; background:var(--acc); border-color:var(--acc); color:#06121F; font-weight:600; }
+  button.sec { background:var(--card); color:var(--txt); border-color:var(--line); font-weight:500; }
+  button.rec { background:var(--red); border-color:var(--red); color:#fff; }
   button:disabled { opacity:.4; cursor:default; }
-  main { flex:1; display:flex; min-height:0; }
-  aside { width:360px; border-right:1px solid var(--line); display:flex; flex-direction:column; min-height:0; }
-  .cats { display:flex; border-bottom:1px solid var(--line); }
-  .cats button { flex:1; border:0; border-radius:0; background:transparent; color:var(--mut); padding:11px 4px; border-bottom:2px solid transparent; }
-  .cats button.on { color:var(--txt); border-bottom-color:var(--acc); }
-  .cats small { display:block; font-size:11px; opacity:.7; }
-  .filters { padding:10px; display:flex; flex-direction:column; gap:8px; border-bottom:1px solid var(--line); }
+  button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible { outline:2px solid var(--acc); outline-offset:1px; }
+  svg.i { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; flex:none; }
+
+  /* ---------- menu latéral ---------- */
+  #side { width:236px; flex:none; background:var(--panel); border-right:1px solid var(--line); display:flex; flex-direction:column; padding:20px 14px; gap:3px; }
+  .brand { display:flex; align-items:center; gap:10px; padding:0 8px 22px; font-family:var(--head); font-weight:700; font-size:21px; letter-spacing:-.02em; }
+  .brand img { width:34px; height:34px; border-radius:9px; background:var(--bg); }
+  .brand b { color:var(--acc); font-weight:700; }
+  .nav { display:flex; align-items:center; gap:12px; width:100%; padding:10px 12px; border-radius:10px; background:transparent; border:0; color:#A8B3C4; font-weight:500; text-align:left; }
+  .nav:hover { background:#161C27; color:var(--txt); }
+  .nav.on { background:#1A2130; color:#fff; font-weight:600; }
+  .nav small { margin-left:auto; color:var(--mut2); font-size:12px; font-weight:400; }
+  .nav .badge { margin-left:auto; background:#3A1D22; color:#FF8C95; font-size:11px; font-weight:600; padding:2px 7px; border-radius:20px; }
+  #acctCard { margin-top:auto; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:13px; display:flex; flex-direction:column; gap:9px; }
+  #acctCard .st { display:flex; align-items:center; gap:8px; font-size:13px; font-weight:600; }
+  #acctCard .st i { width:8px; height:8px; border-radius:50%; background:var(--ok); }
+  #acctCard .st i.off { background:var(--mut2); } #acctCard .st i.bad { background:var(--live); }
+  #acctCard .dt { color:var(--mut); font-size:12px; line-height:1.5; }
+  #acctCard button { display:flex; align-items:center; justify-content:center; gap:8px; }
+  #acctCard .up { color:var(--mut2); font-size:11.5px; text-align:center; }
+  .credit { color:var(--mut2); font-size:11px; text-align:center; padding-top:10px; }
+
+  /* ---------- zone principale ---------- */
+  #mainCol { flex:1; min-width:0; display:flex; flex-direction:column; }
+  #top { display:flex; align-items:center; gap:12px; padding:14px 24px; }
+  #top .mlogo { display:none; }
+  .search { flex:1; max-width:620px; display:flex; align-items:center; gap:10px; padding:0 13px; height:42px; border-radius:12px; background:var(--card); border:1px solid var(--line); color:var(--mut); }
+  .search input { flex:1; background:transparent; border:0; padding:0; outline:none; min-width:0; }
+  .kbd { font-size:11px; color:var(--mut); border:1px solid var(--line2); border-radius:6px; padding:1px 6px; }
+  #top .sp { flex:1; }
+  .ibtn { width:42px; height:42px; padding:0; display:flex; align-items:center; justify-content:center; border-radius:12px; }
+  #acctBtn { display:flex; align-items:center; gap:9px; height:42px; padding:0 12px 0 5px; border-radius:12px; max-width:240px; }
+  #acctBtn .av { width:32px; height:32px; flex:none; border-radius:8px; background:#26324A; color:#8FC0FF; display:flex; align-items:center; justify-content:center; font-weight:700; }
+  #acctBtn span.nm { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .view { flex:1; min-height:0; display:none; }
+  .view.on { display:flex; }
+
+  /* ---------- accueil ---------- */
+  #home, #searchView, #recView { flex-direction:column; gap:26px; padding:6px 24px 28px; overflow-y:auto; }
+  .sec-h { display:flex; align-items:baseline; gap:12px; margin-bottom:12px; }
+  .sec-h a, .link { margin-left:auto; color:#8FC0FF; font-size:13px; cursor:pointer; background:none; border:0; padding:0; font-weight:500; }
+  .sec-h .dotl { width:8px; height:8px; border-radius:50%; background:var(--live); align-self:center; }
+  .rowc { display:flex; gap:16px; overflow-x:auto; padding-bottom:6px; scrollbar-width:thin; }
+  .card { flex:none; width:250px; cursor:pointer; display:flex; flex-direction:column; gap:8px; background:none; border:0; padding:0; color:var(--txt); text-align:left; font-weight:400; }
+  .card .th { position:relative; aspect-ratio:16/9; border-radius:12px; overflow:hidden; background:#1B2333 center/cover no-repeat; display:flex; align-items:flex-end; padding:11px; }
+  .card .th::after { content:''; position:absolute; inset:0; background:linear-gradient(transparent 40%, #000a); }
+  .card .th b { position:relative; z-index:1; font-family:var(--head); font-size:17px; line-height:1.15; color:#fff; }
+  .card .th .bar2 { position:absolute; left:0; right:0; bottom:0; height:4px; background:#0008; z-index:2; } .card .th .bar2 i { display:block; height:100%; background:var(--acc); }
+  .card .s1 { font-weight:600; font-size:13.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .card .s2 { color:var(--mut); font-size:12.5px; }
+  .card:hover .th, .card:focus-visible .th { outline:2px solid var(--acc); outline-offset:2px; }
+  .poster { flex:none; width:138px; cursor:pointer; background:none; border:0; padding:0; color:var(--txt); text-align:left; font-weight:400; display:flex; flex-direction:column; gap:7px; }
+  .poster .pi { aspect-ratio:2/3; border-radius:10px; background:#1B2333 center/cover no-repeat; position:relative; display:flex; align-items:flex-end; padding:9px; overflow:hidden; }
+  .poster .pi span { font-family:var(--head); font-weight:700; font-size:13px; color:#fff; position:relative; z-index:1; }
+  .poster .pi.img span { display:none; }
+  .poster .pi .rt { position:absolute; top:8px; left:8px; background:#0B0E14B3; color:#FFD27A; font-size:11px; font-weight:600; padding:2px 6px; border-radius:5px; z-index:1; }
+  .poster .s2 { color:var(--mut); font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .poster:hover .pi, .poster:focus-visible .pi { outline:2px solid var(--acc); outline-offset:2px; }
+  .livebox { background:var(--panel); border:1px solid var(--line); border-radius:14px; overflow:hidden; }
+  .welcome { margin:auto; max-width:520px; text-align:center; display:flex; flex-direction:column; align-items:center; gap:14px; padding:40px 10px; }
+  .welcome img { width:96px; height:96px; }
+  .welcome h1 { font-family:var(--head); font-size:34px; margin:0; letter-spacing:-.02em; }
+  .welcome p { color:var(--mut); line-height:1.6; margin:0; }
+
+  /* ---------- parcourir ---------- */
+  #browse { min-height:0; }
+  aside { width:370px; border-right:1px solid var(--line); display:flex; flex-direction:column; min-height:0; background:var(--panel); border-top-left-radius:14px; border-top:1px solid var(--line); }
+  .filters { padding:12px; display:flex; flex-direction:column; gap:8px; border-bottom:1px solid var(--line); }
   #list { flex:1; overflow-y:auto; }
-  .ch { display:flex; align-items:center; gap:10px; padding:7px 10px; cursor:pointer; border-bottom:1px solid #1c2129; }
-  .ch:hover, .ch:focus, .back:focus { background:#1c222b; outline:none; }
+  .ch { display:flex; align-items:center; gap:11px; padding:8px 12px; cursor:pointer; border-bottom:1px solid #171C26; }
+  .ch:hover, .ch:focus, .back:focus { background:#161C27; outline:none; }
   .ch:focus { box-shadow:inset 3px 0 0 var(--acc); }
-  button:focus-visible, select:focus-visible, input:focus-visible { outline:2px solid var(--acc); outline-offset:1px; }
-  .ch.on { background:#1d3150; }
-  .ch img { width:34px; height:34px; object-fit:contain; background:#0d1014; border-radius:4px; flex:none; }
-  .ch .ph { width:34px; height:34px; flex:none; display:flex; align-items:center; justify-content:center; background:#0d1014; border-radius:4px; opacity:.5; }
-  .ch.poster .ph { width:42px; height:60px; }
-  .ch.poster img { width:42px; height:60px; object-fit:cover; }
+  .ch.on { background:#1A2B45; }
+  .ch img { width:40px; height:30px; object-fit:contain; background:#0B0E14; border-radius:6px; flex:none; }
+  .ch .ph { width:40px; height:30px; flex:none; display:flex; align-items:center; justify-content:center; background:#0B0E14; border-radius:6px; color:var(--mut2); }
+  .ch.poster2 .ph, .ch.poster2 img { width:42px; height:62px; object-fit:cover; }
   .ch .n { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .ch .n small { display:block; color:var(--mut); }
-  .ch .f { color:#4a5260; font-size:18px; padding:0 4px; }
-  .ch .f.on { color:#ffc940; }
+  .ch .n small { display:block; color:var(--mut); overflow:hidden; text-overflow:ellipsis; font-size:12.5px; }
+  .ch .n small.epg { color:#AFC2D8; }
+  .prog { height:3px; background:#232B38; border-radius:2px; margin-top:5px; overflow:hidden; max-width:240px; }
+  .prog i { display:block; height:100%; background:var(--acc); }
+  .prog.live i { background:var(--live); }
+  .seen { color:var(--ok); font-size:12px; }
+  .lockic { color:#FFB547; }
+  .ch .f { color:#3A4352; font-size:18px; padding:0 4px; }
+  .ch .f.on { color:#FFC940; }
   .ch .go { color:var(--mut); }
-  .back { display:flex; align-items:center; gap:8px; padding:10px; border-bottom:1px solid var(--line); background:#151a20; cursor:pointer; font-weight:600; }
-  .season { padding:8px 10px; background:#151a20; color:var(--mut); font-size:12px; text-transform:uppercase; letter-spacing:.05em; }
-  section { flex:1; display:flex; flex-direction:column; min-width:0; }
+  .back { display:flex; align-items:center; gap:8px; padding:11px 12px; border-bottom:1px solid var(--line); background:#151A22; cursor:pointer; font-weight:600; }
+  .season { padding:8px 12px; background:#131821; color:var(--mut); font-size:12px; text-transform:uppercase; letter-spacing:.05em; }
+  section#player { flex:1; display:flex; flex-direction:column; min-width:0; }
   #stage { flex:1; display:flex; flex-direction:column; min-height:0; background:#000; }
   #stage:fullscreen video { flex:1; }
   video { flex:1; width:100%; background:#000; min-height:0; }
-  #cbar { display:flex; align-items:center; gap:8px; padding:6px 10px; background:#0d1014; border-top:1px solid var(--line); font-variant-numeric:tabular-nums; color:var(--mut); }
+  #cbar { display:flex; align-items:center; gap:8px; padding:6px 10px; background:var(--panel); border-top:1px solid var(--line); font-variant-numeric:tabular-nums; color:var(--mut); }
   #cbar[hidden] { display:none; }
   #cbar button { padding:4px 9px; }
   #cSeek { flex:1; min-width:60px; padding:0; accent-color:var(--acc); }
   #cVol { width:80px; padding:0; accent-color:var(--acc); }
   #audioSel { max-width:230px; }
-  .pulse { animation:pl 1s 4; } @keyframes pl { 50% { background:var(--acc); color:#fff; } }
-  .bar { display:flex; align-items:center; gap:8px; padding:8px 14px; border-top:1px solid var(--line); background:var(--panel); }
-  #status { flex:1; color:var(--mut); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  #recs { max-height:160px; overflow-y:auto; border-top:1px solid var(--line); }
-  .r { display:flex; gap:10px; align-items:center; padding:6px 14px; border-bottom:1px solid #1c2129; }
+  .pulse { animation:pl 1s 4; } @keyframes pl { 50% { background:var(--acc); color:#06121F; } }
+  .bar { display:flex; align-items:center; gap:8px; padding:9px 14px; border-top:1px solid var(--line); background:var(--panel); flex-wrap:wrap; }
+  #status { flex:1; min-width:120px; color:var(--mut); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #recs { max-height:150px; overflow-y:auto; background:var(--panel); }
+  .r { display:flex; gap:10px; align-items:center; padding:8px 14px; border-top:1px solid #171C26; }
   .r .n { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .r .m { color:var(--mut); font-variant-numeric:tabular-nums; }
-  .dot { width:9px; height:9px; border-radius:50%; background:var(--red); animation:b 1s infinite; }
+  .dot { width:9px; height:9px; border-radius:50%; background:var(--red); animation:b 1s infinite; flex:none; }
   @keyframes b { 50% { opacity:.2; } }
-  dialog { background:var(--panel); color:var(--txt); border:1px solid var(--line); border-radius:10px; width:min(500px,92vw); }
-  dialog::backdrop { background:#0008; }
+  .panelbox { background:var(--panel); border:1px solid var(--line); border-radius:14px; overflow:hidden; }
+
+  /* ---------- fenêtres ---------- */
+  dialog { background:var(--panel); color:var(--txt); border:1px solid var(--line2); border-radius:14px; width:min(500px,92vw); padding:20px 22px; }
+  dialog::backdrop { background:#000a; }
+  dialog h3 { font-family:var(--head); font-size:19px; margin:0 0 6px; }
   dialog label { display:block; margin:10px 0 4px; color:var(--mut); }
   dialog input, dialog textarea { width:100%; user-select:text; }
-  .row { display:flex; gap:8px; justify-content:flex-end; margin-top:14px; }
-  .tabs { display:flex; gap:6px; }
-  #dProg { width:min(520px,92vw); padding:20px 22px; }
-  #dProg h3 { margin:0 0 4px; font-size:17px; }
+  .row { display:flex; gap:8px; justify-content:flex-end; margin-top:16px; flex-wrap:wrap; }
+  .tabs { display:flex; gap:6px; flex-wrap:wrap; }
+  #dEpg { width:min(580px,94vw); }
+  #epgList { max-height:60vh; overflow-y:auto; margin-top:8px; }
+  .ep { padding:9px 4px; border-bottom:1px solid var(--line); display:flex; gap:10px; align-items:flex-start; }
+  .ep > div { flex:1; }
+  .ep.now { background:#16263b; border-radius:8px; padding:9px 8px; }
+  .ep .h { color:var(--mut); font-variant-numeric:tabular-nums; margin-right:8px; }
+  .ep .d { color:var(--mut); font-size:12.5px; margin-top:3px; user-select:text; }
+  .ep button { padding:4px 9px; font-size:12.5px; }
+  #dProg { width:min(520px,92vw); }
   #dProg .sub { color:var(--mut); margin-bottom:14px; }
-  .pbar { height:8px; background:#0d1014; border-radius:4px; overflow:hidden; margin-bottom:14px; }
+  .pbar { height:8px; background:var(--bg); border-radius:4px; overflow:hidden; margin-bottom:14px; }
   .pbar div { height:100%; width:0; background:var(--acc); transition:width .3s; }
-  .pbar.err div { background:var(--red); } .pbar.ok div { background:#30a46c; }
+  .pbar.err div { background:var(--red); } .pbar.ok div { background:var(--ok); }
   .step { display:flex; gap:10px; padding:6px 0; align-items:flex-start; }
   .step .ic { width:20px; text-align:center; flex:none; }
   .step .lb { flex:1; } .step .dt { display:block; color:var(--mut); font-size:12.5px; margin-top:2px; user-select:text; }
   .step.wait { opacity:.45; } .step.err .dt { color:#ff8a8d; }
   .spin { display:inline-block; width:13px; height:13px; border:2px solid var(--acc); border-right-color:transparent; border-radius:50%; animation:sp .7s linear infinite; }
   @keyframes sp { to { transform:rotate(360deg); } }
-  .acct { background:#0d1014; border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin-top:10px; display:grid; grid-template-columns:auto 1fr; gap:4px 14px; }
+  .acct { background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin-top:10px; display:grid; grid-template-columns:auto 1fr; gap:4px 14px; }
   .acct span:nth-child(odd) { color:var(--mut); }
   .empty { padding:30px 16px; color:var(--mut); text-align:center; }
-  /* Android : les vidéos s'ouvrent dans le lecteur natif, la liste prend toute la place */
+  .opt { display:flex; align-items:center; gap:10px; padding:10px 4px; border-bottom:1px solid var(--line); }
+  .opt .grow { flex:1; min-width:0; }
+  .opt small { display:block; color:var(--mut); }
+  .chk { width:auto !important; accent-color:var(--acc); }
+  .scroll { max-height:52vh; overflow-y:auto; }
+  .about { text-align:center; display:flex; flex-direction:column; align-items:center; gap:8px; }
+  .about img { width:72px; height:72px; }
+
+  /* ---------- Android : vidéo dans le lecteur natif ---------- */
   body.android #stage { display:none; }
-  body.android section { flex:none; }
-  /* Petits écrans (téléphone, future version Android) */
-  @media (max-width: 760px) {
-    header { padding:8px; gap:6px; } header b { font-size:15px; margin-right:auto; } header .sp, header .lbl { display:none; }
-    main { flex-direction:column-reverse; }
-    aside { width:100%; flex:1; border-right:0; }
-    section { flex:none; }
+  body.android section#player { flex:none; }
+  body.android #browse aside { flex:1; width:auto; }
+  body.android .winonly { display:none; }
+  body:not(.android) .andonly { display:none; }
+
+  /* ---------- petits écrans : barre de navigation en bas ---------- */
+  @media (max-width: 820px) {
+    body { flex-direction:column-reverse; }
+    #side { width:100%; flex-direction:row; padding:6px 4px 8px; gap:0; border-right:0; border-top:1px solid var(--line); }
+    #side .brand, #acctCard, .credit, .nav small, .nav .badge { display:none; }
+    .nav { flex:1; flex-direction:column; gap:3px; padding:6px 0; font-size:11px; text-align:center; border-radius:8px; }
+    .nav svg.i { width:21px; height:21px; }
+    .nav.on { background:transparent; color:var(--acc); }
+    #mainCol { min-height:0; flex:1; }
+    #top { padding:10px 12px; gap:8px; }
+    #top .mlogo { display:block; width:32px; height:32px; }
+    .kbd, #acctBtn span.nm, #acctBtn svg { display:none; }
+    .search { min-width:0; }
+    #acctBtn { padding:0 5px; }
+    #home, #searchView, #recView { padding:4px 14px 20px; gap:22px; }
+    .card { width:210px; } .poster { width:112px; }
+    #browse { flex-direction:column-reverse; }
+    aside { width:100%; flex:1; border-right:0; border-radius:0; }
+    section#player { flex:none; }
     video { flex:none; aspect-ratio:16/9; height:auto; }
     #stage { flex:none; } #cVol, #cBack { display:none; }
     #recs { max-height:90px; }
-    .ch { padding:9px 10px; }
+    .ch { padding:10px 12px; }
   }
 </style>
 </head>
 <body>
-<header>
-  <b>📺 MonIPTV</b>
-  <button onclick="openLoad()">🔑<span class="lbl"> Charger une playlist</span></button>
-  <button class="sec" onclick="$('file').click()">📄<span class="lbl"> Ouvrir un fichier .m3u</span></button>
-  <input type="file" id="file" accept=".m3u,.m3u8,.txt" hidden>
-  <span class="sp"></span>
-  <button class="sec" onclick="openUrl()">🔗<span class="lbl"> Lire une adresse</span></button>
-  <button class="sec" onclick="fetch('/api/openfolder',{method:'POST'})">📁<span class="lbl"> Mes enregistrements</span></button>
-  <button class="sec" onclick="openSettings()">⚙</button>
-</header>
+<nav id="side" aria-label="Navigation principale">
+  <div class="brand"><img src="logo-mark.svg" alt=""><span><b>TV</b>oilà</span></div>
+  <button class="nav" data-nav="home"><svg class="i" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg>Accueil</button>
+  <button class="nav" data-cat="live"><svg class="i" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M17 2l-5 5-5-5"/></svg>Direct<small id="nLive"></small></button>
+  <button class="nav" data-cat="movie"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 3v18M17 3v18M3 8h4M3 16h4M17 8h4M17 16h4"/></svg>Films<small id="nMovie"></small></button>
+  <button class="nav" data-cat="series"><svg class="i" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M6 3h12"/></svg>Séries<small id="nSeries"></small></button>
+  <button class="nav" data-nav="recView"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>Enregistr.<span class="badge" id="recBadge" hidden></span></button>
+  <div id="acctCard">
+    <div class="st"><i id="acctDot" class="off"></i><span id="acctState">Aucun abonnement</span></div>
+    <div class="dt" id="acctDetail">Ajoute ton abonnement pour commencer.</div>
+    <button class="sec" id="refreshBtn" onclick="refreshPlaylist()"><svg class="i" viewBox="0 0 24 24" style="width:15px;height:15px"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>Actualiser la playlist</button>
+    <div class="up" id="acctUpd"></div>
+  </div>
+  <div class="credit">TVoilà · créé par N1c-0s</div>
+</nav>
 
-<main>
-  <aside>
-    <div class="cats">
-      <button data-cat="live" class="on">📡 TV en direct<small id="nLive">0</small></button>
-      <button data-cat="movie">🎬 Films<small id="nMovie">0</small></button>
-      <button data-cat="series">🎞 Séries<small id="nSeries">0</small></button>
-    </div>
-    <div class="filters">
-      <input id="q" placeholder="Rechercher…">
-      <div style="display:flex;gap:8px"><select id="grp" style="flex:1;min-width:0"></select><select id="sort" title="Trier par" style="width:150px"></select></div>
-    </div>
-    <div id="list"><div class="empty">Charge une playlist pour commencer.</div></div>
-  </aside>
-  <section>
-    <div id="stage">
-      <video id="v" controls autoplay></video>
-      <div id="cbar" hidden>
-        <button class="sec" id="cPlay" title="Lecture / pause">⏸</button>
-        <button class="sec" id="cBack" title="Reculer de 10 s">↺ 10</button>
-        <button class="sec" id="cFwd" title="Avancer de 30 s">30 ↻</button>
-        <span id="cTime">0:00</span>
-        <input type="range" id="cSeek" min="0" max="100" step="1" value="0">
-        <span id="cDur">0:00</span>
-        <button class="sec" id="cMute" title="Son">🔊</button>
-        <input type="range" id="cVol" min="0" max="1" step="0.05" value="1">
-        <button class="sec" id="cFull" title="Plein écran">⛶</button>
+<div id="mainCol">
+  <header id="top">
+    <img class="mlogo" src="logo-mark.svg" alt="TVoilà">
+    <label class="search"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input id="gq" placeholder="Rechercher une chaîne, un film, une série…" aria-label="Recherche globale"><span class="kbd">Ctrl K</span></label>
+    <span class="sp"></span>
+    <button class="sec ibtn" onclick="openSettings()" aria-label="Paramètres" title="Paramètres"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+    <button class="sec" id="acctBtn" onclick="openAccounts()"><span class="av" id="acctAv">+</span><span class="nm" id="acctName">Ajouter un compte</span>
+      <svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px"><path d="M6 9l6 6 6-6"/></svg></button>
+  </header>
+  <input type="file" id="file" accept=".m3u,.m3u8,.txt" hidden>
+
+  <div class="view" id="home"></div>
+  <div class="view" id="searchView"></div>
+  <div class="view" id="recView"></div>
+
+  <div class="view" id="browse">
+    <aside>
+      <div class="filters">
+        <input id="q" placeholder="Filtrer cette liste…">
+        <div style="display:flex;gap:8px"><select id="grp" style="flex:1;min-width:0" aria-label="Catégorie"></select><select id="sort" title="Trier par" aria-label="Trier par" style="width:150px"></select></div>
       </div>
-    </div>
-    <div class="bar">
-      <span id="status">Prêt.</span>
-      <select id="audioSel" title="Piste audio" hidden></select>
-      <button id="audioBtn" class="sec" hidden onclick="audioClick()">🔊 Audio</button>
-      <button id="recBtn" class="rec" disabled onclick="record()">⏺ Enregistrer</button>
-    </div>
-    <div id="recs"></div>
-  </section>
-</main>
+      <div id="list"><div class="empty">Charge une playlist pour commencer.</div></div>
+    </aside>
+    <section id="player">
+      <div id="stage">
+        <video id="v" controls autoplay></video>
+        <div id="cbar" hidden>
+          <button class="sec" id="cPlay" title="Lecture / pause">⏸</button>
+          <button class="sec" id="cBack" title="Reculer de 10 s">↺ 10</button>
+          <button class="sec" id="cFwd" title="Avancer de 30 s">30 ↻</button>
+          <span id="cTime">0:00</span>
+          <input type="range" id="cSeek" min="0" max="100" step="1" value="0" aria-label="Position">
+          <span id="cDur">0:00</span>
+          <button class="sec" id="cMute" title="Son">🔊</button>
+          <input type="range" id="cVol" min="0" max="1" step="0.05" value="1" aria-label="Volume">
+          <button class="sec" id="cFull" title="Plein écran">⛶</button>
+        </div>
+      </div>
+      <div class="bar">
+        <span id="status">Prêt.</span>
+        <button id="prevBtn" class="sec" hidden onclick="zap(-1)" title="Chaîne précédente (Page ↑)">⏮</button>
+        <button id="nextBtn" class="sec" hidden onclick="zap(1)" title="Chaîne suivante (Page ↓)">⏭</button>
+        <button id="resumeBtn" class="sec" hidden onclick="restartCurrent()">⟲ Depuis le début</button>
+        <button id="epgBtn" class="sec" hidden onclick="openEpg()">📅 Programme</button>
+        <select id="audioSel" title="Piste audio" hidden></select>
+        <button id="audioBtn" class="sec" hidden onclick="audioClick()">🔊 Audio</button>
+        <button id="recBtn" class="rec" disabled onclick="record()">⏺ Enregistrer</button>
+      </div>
+      <div id="recs"></div>
+    </section>
+  </div>
+</div>
 
 <dialog id="dLoad">
-  <div class="tabs">
+  <h3 id="loadTitle">Ajouter un compte</h3>
+  <label>Nom du compte</label>
+  <input id="accName" placeholder="Ex. : Salon, Abonnement principal…">
+  <div class="tabs" style="margin-top:12px">
     <button id="tXt" onclick="tab('xt')">Xtream Codes</button>
     <button id="tM3u" class="sec" onclick="tab('m3u')">Lien M3U</button>
   </div>
@@ -165,7 +294,6 @@
     <label>Adresse de la playlist</label>
     <input id="m3uUrl" placeholder="http://exemple.com/playlist.m3u">
   </div>
-  <label><input type="checkbox" id="remember" style="width:auto" checked> Recharger automatiquement au démarrage</label>
   <div class="row">
     <button class="sec" onclick="dLoad.close()">Annuler</button>
     <button onclick="loadFromDialog()">Charger</button>
@@ -181,12 +309,18 @@
   <div class="row" id="pBtns"></div>
 </dialog>
 
+<dialog id="dEpg">
+  <h3 style="margin:0" id="epgTitle">Programme</h3>
+  <div id="epgList"></div>
+  <div class="row"><button onclick="dEpg.close()">Fermer</button></div>
+</dialog>
+
 <dialog id="dFF">
   <h3 style="margin:0 0 8px">🔊 Module audio</h3>
   <p style="margin:0 0 10px;line-height:1.45"><b>Pas de son sur les films ?</b> C'est normal sans ce module.</p>
   <p style="color:var(--mut);margin:0 0 10px;line-height:1.45">Beaucoup de films et de séries ont un son en <b>AC3, E-AC3 ou DTS</b> (Dolby), que la fenêtre de l'application ne sait pas lire.
   Le module audio (<b>FFmpeg</b>, logiciel libre de référence) convertit le son à la volée et permet de <b>choisir la piste audio</b>.</p>
-  <p style="color:var(--mut);margin:0 0 10px;font-size:12.5px">Téléchargement unique d'environ 100 Mo depuis les builds officiels (github.com/BtbN/FFmpeg-Builds), installé dans ton dossier MonIPTV.</p>
+  <p style="color:var(--mut);margin:0 0 10px;font-size:12.5px">Téléchargement unique d'environ 100 Mo depuis les builds officiels (github.com/BtbN/FFmpeg-Builds), installé dans ton dossier TVoilà.</p>
   <div class="pbar" id="ffBar" hidden><div></div></div>
   <div id="ffMsg" style="color:var(--mut);min-height:18px"></div>
   <div class="row" id="ffBtns">
@@ -196,27 +330,91 @@
 </dialog>
 
 <dialog id="dUrl">
+  <h3>Lire une adresse</h3>
   <label>Adresse d'un flux (m3u8, ts, mp4…)</label>
   <input id="oneUrl" placeholder="http://…">
   <div class="row">
     <button class="sec" onclick="dUrl.close()">Annuler</button>
-    <button onclick="dUrl.close(); play({type:'live', name:'Flux', url:$('oneUrl').value.trim()})">Lire</button>
+    <button onclick="dUrl.close(); showView('browse'); play({type:'live', name:'Flux', url:$('oneUrl').value.trim()})">Lire</button>
   </div>
 </dialog>
 
-<dialog id="dSet">
-  <label>User-Agent envoyé aux serveurs (à changer seulement si ton fournisseur le demande)</label>
-  <textarea id="ua" rows="3"></textarea>
-  <div class="row">
-    <button class="sec" onclick="dSet.close()">Annuler</button>
-    <button onclick="cfg.userAgent=$('ua').value.trim(); saveCfg(); dSet.close()">Enregistrer</button>
+<dialog id="dAccounts">
+  <h3>Mes comptes</h3>
+  <div id="accList" class="scroll"></div>
+  <div class="row" style="justify-content:space-between">
+    <span style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="sec" onclick="dAccounts.close(); $('file').click()">📄 Ouvrir un fichier .m3u</button>
+      <button class="sec" onclick="dAccounts.close(); openUrl()">🔗 Lire une adresse</button>
+    </span>
+    <button onclick="dAccounts.close(); openLoad()">＋ Ajouter un compte</button>
   </div>
+</dialog>
+
+<dialog id="dSettings" style="width:min(600px,94vw)">
+  <h3>Paramètres</h3>
+  <div class="tabs" id="setTabs">
+    <button data-st="cats">Catégories</button>
+    <button class="sec" data-st="pin">Contrôle parental</button>
+    <button class="sec" data-st="adv">Avancé</button>
+    <button class="sec" data-st="about">À propos</button>
+  </div>
+  <div data-sp="cats">
+    <p style="color:var(--mut);margin:12px 0 6px">Décoche les catégories que tu ne regardes jamais : elles disparaissent de toutes les listes, de l'accueil et de la recherche.</p>
+    <div class="tabs" id="hideTabs" style="margin-bottom:6px">
+      <button data-hc="live">Direct</button><button class="sec" data-hc="movie">Films</button><button class="sec" data-hc="series">Séries</button>
+      <span style="margin-left:auto;display:flex;gap:6px"><button class="sec" onclick="hideAll(false)">Tout afficher</button><button class="sec" onclick="hideAll(true)">Tout masquer</button></span>
+    </div>
+    <input id="hideQ" placeholder="Filtrer les catégories (ex. : FR, BE, Sport…)" style="width:100%;margin-bottom:6px">
+    <div id="hideList" class="scroll"></div>
+  </div>
+  <div data-sp="pin" hidden>
+    <p style="color:var(--mut);margin:12px 0 6px;line-height:1.5">Les catégories verrouillées 🔒 sont cachées partout tant que le code n'est pas saisi. Les catégories pour adultes sont verrouillées automatiquement.</p>
+    <div class="opt"><div class="grow"><b id="pinState">Aucun code défini</b><small>Code à 4 chiffres, demandé pour ouvrir une catégorie verrouillée.</small></div><button class="sec" onclick="setPin()">Définir le code</button></div>
+    <div class="tabs" id="lockTabs" style="margin:10px 0 6px">
+      <button data-lc="live">Direct</button><button class="sec" data-lc="movie">Films</button><button class="sec" data-lc="series">Séries</button>
+    </div>
+    <div id="lockList" class="scroll"></div>
+  </div>
+  <div data-sp="adv" hidden>
+    <label>User-Agent envoyé aux serveurs (à changer seulement si ton fournisseur le demande)</label>
+    <textarea id="ua" rows="3"></textarea>
+    <div class="row" style="justify-content:flex-start"><button onclick="cfg.userAgent=$('ua').value.trim(); saveCfg(); status('User-Agent enregistré.')">Enregistrer le User-Agent</button>
+      <button class="sec winonly" onclick="fetch('/api/openfolder',{method:'POST'})">📁 Ouvrir le dossier des enregistrements</button></div>
+  </div>
+  <div data-sp="about" hidden>
+    <div class="about" style="margin-top:14px">
+      <img src="logo-mark.svg" alt="">
+      <div style="font-family:var(--head);font-size:26px;font-weight:700"><span style="color:var(--acc)">TV</span>oilà</div>
+      <div style="color:var(--mut)" id="aboutVer">Version</div>
+      <div style="font-size:15px">Créé par <b>N1c-0s</b></div>
+      <p style="color:var(--mut);font-size:12.5px;line-height:1.55;max-width:440px;margin:8px 0 0">TVoilà est uniquement un lecteur : il ne fournit, n'héberge ni ne vend aucune chaîne. Tu es responsable des playlists et des abonnements que tu y ajoutes.</p>
+      <p style="color:var(--mut2);font-size:11.5px;line-height:1.5;max-width:440px;margin:4px 0 0">Composants libres : hls.js, mpegts.js (Apache 2.0), polices Inter et Space Grotesk (SIL OFL)<span class="winonly">, FFmpeg (LGPL, module audio facultatif)</span><span class="andonly">, Media3/ExoPlayer, OkHttp (Apache 2.0), NanoHTTPD (BSD), décodeur FFmpeg Jellyfin</span>.</p>
+    </div>
+  </div>
+  <div class="row"><button onclick="dSettings.close()">Fermer</button></div>
+</dialog>
+
+<dialog id="dPin" style="width:min(340px,90vw)">
+  <h3 id="pinTitle">Code parental</h3>
+  <p id="pinMsg" style="color:var(--mut);margin:0 0 8px"></p>
+  <input id="pinIn" type="password" inputmode="numeric" maxlength="4" autocomplete="off" style="font-size:22px;letter-spacing:.5em;text-align:center">
+  <div id="pinErr" style="color:#ff8a8d;min-height:18px;margin-top:6px"></div>
+  <div class="row"><button class="sec" onclick="pinDone(null)">Annuler</button><button onclick="pinDone($('pinIn').value)">Valider</button></div>
+</dialog>
+
+<dialog id="dSched" style="width:min(420px,92vw)">
+  <h3>Programmer l'enregistrement</h3>
+  <p id="schedInfo" style="color:var(--mut);margin:0 0 6px;line-height:1.5"></p>
+  <label>Marge avant / après (minutes)</label>
+  <div style="display:flex;gap:8px"><input id="schedBefore" type="number" min="0" max="30" value="2"><input id="schedAfter" type="number" min="0" max="60" value="5"></div>
+  <div class="row"><button class="sec" onclick="dSched.close()">Annuler</button><button onclick="confirmSched()">⏺ Programmer</button></div>
 </dialog>
 
 <script>
 const $ = id => document.getElementById(id);
 const video = $('v');
-let cfg = { favs: [], last: null, userAgent: '' };
+let cfg = { favs: [], userAgent: '' };
 let favs = new Set(), mode = 'xt', hls = null, ts = null, current = null;
 let data = { live: [], movie: [], series: [] };   // les 3 catégories
 let cat = 'live', openSeries = null, xt = null;    // xt = identifiants Xtream actifs
@@ -277,7 +475,7 @@ const Prog = {
     $('pTitle').textContent = 'Échec du chargement'; $('pSub').textContent = msg;
     $('pBtns').innerHTML = '<button class="sec" id="pClose">Fermer</button><button id="pEdit">Modifier</button>' + (retry ? '<button id="pRetry">Réessayer</button>' : '');
     $('pClose').onclick = () => $('dProg').close();
-    $('pEdit').onclick = () => { $('dProg').close(); openLoad(); };
+    $('pEdit').onclick = () => { $('dProg').close(); openLoad(curAcc()); };
     if (retry) $('pRetry').onclick = retry;
   }
 };
@@ -339,6 +537,7 @@ async function loadXtream(l) {
   Prog.account(acct);
   if (st !== 'Active') throw new Error('abonnement ' + (acct[1][1].replace(/ [✔✖]/, '').toLowerCase()));
   Prog.set('auth', 'ok', 'Connecté en tant que ' + (ui.username || u));
+  acctInfo = { st, exp, max: +ui.max_connections || 0 };
   xt = { s, u: encodeURIComponent(u), p: encodeURIComponent(p), api };
 
   const get = (a, step) => fetchJSON(api + '&action=' + a, step).catch(e => { if (e.name === 'AbortError') throw e; return []; });
@@ -357,7 +556,7 @@ async function loadXtream(l) {
 
   Prog.set('sort', 'run', 'Organisation…'); await tick();
   data.live = ls.map((x, i) => ({ type: 'live', name: x.name, logo: x.stream_icon, group: L[x.category_id] || 'Autres',
-    url: `${s}/live/${xt.u}/${xt.p}/${x.stream_id}.ts`, order: i, added: +x.added || 0 }));
+    url: `${s}/live/${xt.u}/${xt.p}/${x.stream_id}.ts`, sid: x.stream_id, order: i, added: +x.added || 0 }));
   data.movie = vs.map((x, i) => ({ type: 'movie', name: x.name, logo: x.stream_icon, group: V[x.category_id] || 'Autres',
     url: `${s}/movie/${xt.u}/${xt.p}/${x.stream_id}.${x.container_extension || 'mp4'}`,
     order: i, added: +x.added || 0, year: yearOf(x), rating: +(x.rating_5based ? x.rating_5based * 2 : x.rating) || 0 }));
@@ -376,6 +575,7 @@ async function loadEpisodes(sr) {
     for (const e of list) eps.push({ type: 'episode', season: +season, num: +e.episode_num,
       name: e.title || `Épisode ${e.episode_num}`, logo: e.info?.movie_image || sr.logo, show: sr.name,
       url: `${xt.s}/series/${xt.u}/${xt.p}/${e.id}.${e.container_extension || 'mp4'}` });
+  eps.forEach(e => e.parent = sr);
   sr.episodes = eps.sort((a, b) => a.season - b.season || a.num - b.num);
 }
 
@@ -421,7 +621,7 @@ async function setPlaylist(text) {
     const show = (m ? m[1] : c.name).trim() || c.name;
     const key = c.group + '|' + show.toLowerCase();
     if (!shows.has(key)) shows.set(key, { type: 'series', name: show, logo: c.logo, group: c.group, episodes: [], order: shows.size, year: yearOf(c) });
-    shows.get(key).episodes.push({ type: 'episode', season: m ? +m[2] : 1, num: m ? +m[3] : 0,
+    shows.get(key).episodes.push({ parent: shows.get(key), type: 'episode', season: m ? +m[2] : 1, num: m ? +m[3] : 0,
       name: c.name, logo: c.logo, show, url: c.url });
   }
   for (const s of shows.values()) s.episodes.sort((a, b) => a.season - b.season || a.num - b.num);
@@ -436,10 +636,14 @@ function loaded() {
   $('nLive').textContent = fmt(data.live.length);
   $('nMovie').textContent = fmt(data.movie.length);
   $('nSeries').textContent = fmt(data.series.length);
-  const first = data.live.length ? 'live' : data.movie.length ? 'movie' : 'series';
-  setCat(first);
+  // Nouveautés depuis la dernière mise à jour de ce compte
+  const acc = curAcc(), prev = acc && acc.updatedAt || 0;
+  newSince = prev ? data.movie.filter(m => m.added > prev).length + data.series.filter(m => m.added > prev).length : 0;
+  if (acc) { acc.updatedAt = Math.floor(Date.now() / 1000); saveCfg(); }
+  updateAcctCard();
   const sum = `${fmt(data.live.length)} chaînes · ${fmt(data.movie.length)} films · ${fmt(data.series.length)} séries`;
-  status(sum); Prog.finish(sum);
+  status(sum); Prog.finish(sum + (newSince ? ` · ${newSince} nouveauté${newSince > 1 ? 's' : ''}` : ''));
+  if (view === 'browse') setCat(cat); else showView('home');
 }
 
 // ================= Chargement =================
@@ -459,6 +663,7 @@ async function loadPlaylist(l) {
     const msg = e.name === 'AbortError' ? 'chargement annulé' : e.message;
     status('Impossible de charger : ' + msg);
     Prog.fail(msg[0].toUpperCase() + msg.slice(1), () => loadPlaylist(l));
+    updateAcctCard();
   }
 }
 
@@ -478,8 +683,12 @@ function tab(t) {
   $('tM3u').className = t === 'm3u' ? '' : 'sec'; $('tXt').className = t === 'xt' ? '' : 'sec';
 }
 
-function openLoad() {
-  const l = cfg.last || {};
+let editing = null;
+function openLoad(acc) {
+  editing = acc || null;
+  const l = acc || {};
+  $('loadTitle').textContent = acc ? 'Modifier le compte' : 'Ajouter un compte';
+  $('accName').value = l.name || (accounts().length ? '' : 'Compte principal');
   tab(l.mode || 'xt');
   $('m3uUrl').value = l.m3u || ''; $('xtSrv').value = l.srv || '';
   $('xtUser').value = l.user || ''; $('xtPass').value = l.pass || '';
@@ -487,16 +696,19 @@ function openLoad() {
 }
 
 function loadFromDialog() {
-  const l = { mode, m3u: $('m3uUrl').value, srv: $('xtSrv').value, user: $('xtUser').value, pass: $('xtPass').value };
+  const l = { mode, name: $('accName').value.trim(), m3u: $('m3uUrl').value, srv: $('xtSrv').value, user: $('xtUser').value, pass: $('xtPass').value };
   if (mode === 'm3u' ? !l.m3u.trim() : !(l.srv.trim() && l.user.trim())) return;
-  cfg.last = $('remember').checked ? l : null; saveCfg();
+  if (!l.name) l.name = mode === 'xt' ? l.user.trim() : 'Playlist M3U';
+  if (editing) Object.assign(editing, l);
+  else { l.id = 'a' + Date.now().toString(36); cfg.accounts = [...accounts(), l]; editing = l; }
+  cfg.current = editing.id; saveCfg();
   $('dLoad').close();
-  loadPlaylist(l);
+  updateAcctCard();
+  loadPlaylist(editing);
 }
 
 $('file').onchange = e => { const f = e.target.files[0]; if (f) loadFile(f); e.target.value = ''; };
 function openUrl() { $('oneUrl').value = ''; $('dUrl').showModal(); }
-function openSettings() { $('ua').value = cfg.userAgent; $('dSet').showModal(); }
 
 // ================= Tri =================
 function yearOf(x) {
@@ -515,6 +727,11 @@ const SORTS = {
 };
 const coll = new Intl.Collator('fr', { numeric: true, sensitivity: 'base' });
 const NEW = '🆕 Nouveautés (7 jours)';
+const WATCH = '⏯ Reprendre';
+function inProgress(it) {
+  if (it.type === 'series') return !!resumeMap[seriesKey(it)];
+  const r = resumeMap[resumeKey(it)]; return !!(r && !r.done);
+}
 const weekAgo = () => Date.now() / 1000 - 7 * 864e2;
 let sorted = { live: null, movie: null, series: null };
 
@@ -541,36 +758,166 @@ function ago(t) {
   const d = Math.floor((Date.now() / 1000 - t) / 864e2);
   return d <= 0 ? "ajouté aujourd'hui" : d === 1 ? 'ajouté hier' : d < 31 ? `ajouté il y a ${d} j` : d < 365 ? `ajouté il y a ${Math.floor(d / 30)} mois` : '';
 }
+// ================= Guide des programmes (Xtream) =================
+const epg = {};          // stream_id -> { t, list:[{title, desc, start, stop}] } ou { pending }
+const b64 = s => { try { return new TextDecoder().decode(Uint8Array.from(atob(s || ''), c => c.charCodeAt(0))); } catch { return s || ''; } };
+const hm = t => new Date(t * 1000).toLocaleTimeString('fr', { hour: '2-digit', minute: '2-digit' });
+async function fetchEpg(sid, limit = 4) {
+  const r = await fetchJSON(xt.api + `&action=get_short_epg&stream_id=${sid}&limit=${limit}`);
+  return (r.epg_listings || []).map(e => ({ title: b64(e.title), desc: b64(e.description),
+    start: +e.start_timestamp || Date.parse(e.start) / 1000, stop: +e.stop_timestamp || Date.parse(e.end) / 1000 }))
+    .filter(e => e.stop > 0).sort((a, b) => a.start - b.start);
+}
+function epgNow(sid) {
+  const e = epg[sid]; if (!e || !e.list) return null;
+  const now = Date.now() / 1000;
+  const i = e.list.findIndex(p => p.stop > now);
+  return i < 0 ? null : { cur: e.list[i].start <= now ? e.list[i] : null, next: e.list[i].start <= now ? e.list[i + 1] : e.list[i] };
+}
+function epgHtml(it) {
+  const n = epgNow(it.sid);
+  if (!n) return `<small class="epg" data-sid="${it.sid}"></small>`;
+  const now = Date.now() / 1000;
+  let h = '';
+  if (n.cur) h += `<small class="epg" data-sid="${it.sid}">${esc(n.cur.title)} · ${hm(n.cur.start)}–${hm(n.cur.stop)}</small>
+    <div class="prog live"><i style="width:${Math.round(100 * (now - n.cur.start) / Math.max(1, n.cur.stop - n.cur.start))}%"></i></div>`;
+  else h += `<small class="epg" data-sid="${it.sid}"></small>`;
+  if (n.next) h += `<small>Ensuite : ${esc(n.next.title)} · ${hm(n.next.start)}</small>`;
+  return h;
+}
+// Chargement progressif du guide pour les chaînes visibles à l'écran.
+let epgQueue = [], epgRunning = 0;
+const epgObs = 'IntersectionObserver' in window ? new IntersectionObserver(entries => {
+  for (const en of entries) if (en.isIntersecting) { epgObs.unobserve(en.target); queueEpg(+en.target.dataset.sid); }
+}, { root: null, rootMargin: '200px' }) : null;
+function queueEpg(sid) {
+  const e = epg[sid];
+  if (!xt || !sid || (e && (e.pending || Date.now() - e.t < 15 * 60e3))) return;
+  epg[sid] = { pending: true };
+  epgQueue.push(sid); pumpEpg();
+}
+async function pumpEpg() {
+  while (epgRunning < 3 && epgQueue.length) {
+    const sid = epgQueue.shift(); epgRunning++;
+    fetchEpg(sid).then(list => { epg[sid] = { t: Date.now(), list }; })
+      .catch(() => { epg[sid] = { t: Date.now(), list: [] }; })
+      .finally(() => { epgRunning--; refreshEpgRows(sid); pumpEpg(); });
+  }
+}
+function refreshEpgRows(sid) {
+  document.querySelectorAll(`.ch small.epg[data-sid="${sid}"]`).forEach(el => {
+    const row = el.closest('.ch'), n = el.closest('.n');
+    const it = row.dataset.h !== undefined ? homeItems[+row.dataset.h] : row.dataset.s !== undefined ? searchItems[+row.dataset.s] : shown[+row.dataset.i];
+    if (!n || !it) return;
+    n.querySelectorAll('small, .prog').forEach(x => x.remove());
+    n.insertAdjacentHTML('beforeend', epgHtml(it));
+  });
+}
+function observeEpg() {
+  if (!epgObs || !xt) return;
+  document.querySelectorAll('.ch small.epg[data-sid]').forEach(el => { if (!epg[el.dataset.sid]) epgObs.observe(el); });
+}
+setInterval(() => { if (cat === 'live' && !openSeries) document.querySelectorAll('.ch small.epg[data-sid]').forEach(el => refreshEpgRows(el.dataset.sid)); }, 60000);
+
+let epgProgs = [];
+$('epgList').onclick = e => {
+  const i = e.target.dataset.sch; if (i === undefined) return;
+  $('dEpg').close(); openSched(epgProgs[+i]);
+};
+async function openEpg() {
+  const it = current; if (!it || !it.sid || !xt) return;
+  $('epgTitle').textContent = '📅 ' + it.name;
+  $('epgList').innerHTML = '<div class="empty">Chargement du programme…</div>';
+  $('dEpg').showModal();
+  let list = [];
+  try { list = await fetchEpg(it.sid, 30); } catch {}
+  const now = Date.now() / 1000;
+  epgProgs = list.filter(p => p.stop > now).map(p => ({ ...p, channel: it.name, url: it.url }));
+  $('epgList').innerHTML = epgProgs.length ? epgProgs.map((p, i) => {
+    const day = new Date(p.start * 1000).toDateString() !== new Date().toDateString()
+      ? new Date(p.start * 1000).toLocaleDateString('fr', { weekday: 'short' }) + ' ' : '';
+    const on = p.start <= now && p.stop > now;
+    const planned = schedules.some(sc => sc.url === p.url && sc.start === Math.floor(p.start) && (sc.state === 'planned' || sc.state === 'recording'));
+    return `<div class="ep ${on ? 'now' : ''}"><div><span class="h">${day}${hm(p.start)}–${hm(p.stop)}</span><b>${esc(p.title)}</b>${on ? ' <span class="seen" style="color:var(--live)">● en cours</span>' : ''}
+      ${p.desc ? `<div class="d">${esc(p.desc)}</div>` : ''}</div>
+      ${planned ? '<span class="seen">⏺ programmé</span>' : `<button class="sec" data-sch="${i}" title="Programmer l'enregistrement">⏺ ${on ? 'Enregistrer' : 'Programmer'}</button>`}</div>`;
+  }).join('') : '<div class="empty">Pas de programme disponible pour cette chaîne.</div>';
+  const n = $('epgList').querySelector('.now'); if (n) n.scrollIntoView({ block: 'nearest' });
+}
+
+// ================= Reprise de lecture =================
+let resumeMap = {};
+const resumeKey = it => it.url;
+const seriesKey = sr => 'series:' + (sr.seriesId || sr.name);
+async function loadResume() { try { resumeMap = await (await fetch('/api/resume')).json() || {}; } catch {} }
+async function saveResumeEntry(url, pos, dur, name) {
+  try { resumeMap = await (await post('/api/resume', { url, pos, dur, name })).json() || resumeMap; } catch {}
+}
+function progressHtml(it) {
+  const r = resumeMap[resumeKey(it)];
+  if (!r) return '';
+  if (r.done) return '<span class="seen">✓ Vu</span>';
+  if (r.dur > 0) return `<div class="prog"><i style="width:${Math.min(100, Math.round(100 * r.pos / r.dur))}%"></i></div>`;
+  return `<span class="seen" style="color:var(--mut)">⏯ arrêté à ${hms(r.pos)}</span>`;
+}
+// Sauvegarde régulière de la position (Windows ; Android le fait dans son lecteur natif).
+function saveCurrentPosition(final) {
+  const it = current;
+  if (!it || it.type === 'live' || !it.url || window.AndroidPlayer) return;
+  const pos = position();
+  const dur = (comp && comp.duration) || (isFinite(video.duration) ? video.duration : 0) || (it._info && it._info.duration) || 0;
+  if (pos < 5 && !final) return;
+  if (pos < 5) return;
+  saveResumeEntry(resumeKey(it), video.ended ? dur : pos, dur, title(it));
+}
+setInterval(() => { if (current && !video.paused) saveCurrentPosition(); }, 10000);
+video.addEventListener('pause', () => saveCurrentPosition());
+video.addEventListener('ended', () => saveCurrentPosition(true));
+window.addEventListener('beforeunload', () => saveCurrentPosition(true));
+function restartCurrent() {
+  const it = current; if (!it) return;
+  $('resumeBtn').hidden = true;
+  saveResumeEntry(resumeKey(it), -1, 0, '');
+  if (comp) startCompat(it, comp.track, 0); else { video.currentTime = 0; video.play().catch(() => {}); }
+}
+window.appResumed = async () => { await loadResume(); render(); };
+
 function details(it) {
   if (it.type === 'live') return '';
   const p = [];
   if (it.year) p.push(it.year);
   if (it.rating) p.push('★ ' + (Math.round(it.rating * 10) / 10));
   if (it.type === 'series' && it.episodes) p.push(it.episodes.length + ' épisodes');
+  if (it.type === 'series' && resumeMap[seriesKey(it)]) p.unshift('⏯ ' + resumeMap[seriesKey(it)].name.replace(it.name, '').replace(/^\s*–\s*/, ''));
   if (it.added) { const a = ago(it.added); if (a) p.push(a); }
   return p.join(' · ');
 }
 
 // ================= Liste =================
-function setCat(c) {
+function setCat(c, keepGroup) {
+  const prevGroup = $('grp').value;
   cat = c; openSeries = null; $('q').value = '';
-  document.querySelectorAll('.cats button').forEach(b => b.classList.toggle('on', b.dataset.cat === c));
-  const t = weekAgo(), hasNew = c !== 'live' && data[c].some(x => x.added > t);
-  const groups = [ALL, FAV, ...(hasNew ? [NEW] : []), ...new Set(data[c].map(x => x.group))];
+  showView('browse');
+  const t = weekAgo(), hasNew = c !== 'live' && data[c].some(x => x.added > t && visible(x));
+  const hasWatch = c !== 'live' && data[c].some(x => inProgress(x) && visible(x));
+  const groups = [...new Set(data[c].map(x => x.group))].filter(g => !isHidden(c, g));
   $('sort').innerHTML = sortOptions(c).map(k => `<option value="${k}">${SORTS[k][0]}</option>`).join('');
   $('sort').value = currentSort();
-  $('grp').innerHTML = groups.map(g => `<option>${esc(g)}</option>`).join('');
+  $('grp').innerHTML = [ALL, FAV, ...(hasWatch ? [WATCH] : []), ...(hasNew ? [NEW] : [])].map(g => `<option value="${esc(g)}">${esc(g)}</option>`).join('')
+    + groups.map(g => `<option value="${esc(g)}">${isLocked(c, g) && !unlocked.has(c + '|' + g) ? '🔒 ' : ''}${esc(g)}</option>`).join('');
+  if (keepGroup && [...$('grp').options].some(o => o.value === prevGroup)) $('grp').value = prevGroup;
   render();
 }
-document.querySelectorAll('.cats button').forEach(b => b.onclick = () => setCat(b.dataset.cat));
+document.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => setCat(b.dataset.cat));
 
 let shown = [];
 function row(it, i, sub) {
   const poster = it.type !== 'live';
+  const extra = it.type === 'live' ? (it.sid ? epgHtml(it) : '') : progressHtml(it);
   const fav = it.type === 'episode' ? '' : `<span class="f ${favs.has(favKey(it)) ? 'on' : ''}" data-fav="${i}" title="Favori">★</span>`;
-  return `<div tabindex="0" class="ch ${poster ? 'poster' : ''} ${current && current.url && current.url === it.url ? 'on' : ''}" data-i="${i}">
-    ${it.logo ? `<img src="${esc(proxied(it.logo))}" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'ph',textContent:'${it.type === 'live' ? '📡' : '🎬'}'}))">` : `<span class="ph">${it.type === 'live' ? '📡' : '🎬'}</span>`}
-    <span class="n" title="${esc(it.name)}">${esc(it.name)}${sub ? `<small>${esc(sub)}</small>` : ''}</span>
+  return `<div tabindex="0" class="ch ${poster ? 'poster2' : ''} ${current && current.url && current.url === it.url ? 'on' : ''}" data-i="${i}">
+    ${it.logo ? `<img src="${esc(proxied(it.logo))}" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'ph',textContent:'${it.type === 'live' ? 'TV' : '▶'}'}))">` : `<span class="ph">${it.type === 'live' ? 'TV' : '▶'}</span>`}
+    <span class="n" title="${esc(it.name)}">${esc(it.name)}${sub ? `<small>${esc(sub)}</small>` : ''}${extra}</span>
     ${fav}${it.type === 'series' ? '<span class="go">›</span>' : ''}</div>`;
 }
 
@@ -595,14 +942,21 @@ function render() {
   const g = $('grp').value;
   shown = [];
   const t = weekAgo();
-  const inGroup = g === ALL ? () => true : g === FAV ? it => favs.has(favKey(it)) : g === NEW ? it => it.added > t : it => it.group === g;
-  for (const it of getSorted()) {
+  const inGroup = g === ALL ? visible : g === FAV ? it => favs.has(favKey(it)) && visible(it) : g === NEW ? it => it.added > t && visible(it)
+    : g === WATCH ? it => inProgress(it) && visible(it) : it => it.group === g;
+  let list = getSorted();
+  if (g === WATCH) {   // les plus récemment regardés d'abord
+    const when = it => (resumeMap[it.type === 'series' ? seriesKey(it) : resumeKey(it)] || {}).t || 0;
+    list = list.filter(inProgress).sort((a, b) => when(b) - when(a));
+  }
+  for (const it of list) {
     if (shown.length >= 2000) break;
     if (inGroup(it) && it.name.toLowerCase().includes(q)) shown.push(it);
   }
   $('list').innerHTML = shown.length
     ? shown.map((it, i) => row(it, i, details(it))).join('')
     : `<div class="empty">${data[cat].length ? 'Aucun résultat.' : 'Rien dans cette catégorie.'}</div>`;
+  if (cat === 'live') observeEpg();
 }
 
 $('list').onclick = async e => {
@@ -629,10 +983,21 @@ window.appBack = () => {
   const d = [...document.querySelectorAll('dialog[open]')].pop();
   if (d) { if (d.id !== 'dProg' || !$('pCancel')) d.close(); return true; }
   if (openSeries) { openSeries = null; $('q').value = ''; render(); return true; }
+  if ($('gq').value) { $('gq').value = ''; showView(prevView === 'searchView' ? 'home' : prevView); return true; }
+  if (view !== 'home') { showView('home'); return true; }
   return false;
 };
 $('q').oninput = render;
-$('grp').onchange = render;
+let lastGrp = ALL;
+$('grp').onchange = async () => {
+  const g = $('grp').value, key = cat + '|' + g;
+  if (isLocked(cat, g) && !unlocked.has(key)) {
+    if (!(await checkPin('Cette catégorie est verrouillée.'))) { $('grp').value = lastGrp; return; }
+    unlocked.add(key); setCat(cat, true); $('grp').value = g;
+  }
+  lastGrp = $('grp').value;
+  render();
+};
 
 // ================= Lecture =================
 let FF = { available: false, installed: false };   // module audio (FFmpeg)
@@ -659,7 +1024,14 @@ const title = it => it.type === 'episode' ? `${it.show} – S${String(it.season)
 function play(it) {
   if (!it.url) return;
   const token = ++playToken;
+  saveCurrentPosition(true);
   stop(); current = it; render();
+  $('resumeBtn').hidden = true;
+  $('epgBtn').hidden = !(it.type === 'live' && it.sid && xt);
+  $('prevBtn').hidden = $('nextBtn').hidden = it.type !== 'live';
+  if (it.type === 'episode' && it.parent) saveResumeEntry(seriesKey(it.parent), 1, 0, title(it));
+  const rs = resumeMap[resumeKey(it)];
+  const startAt = it.type !== 'live' && rs && !rs.done && rs.pos > 30 ? rs.pos - 3 : 0;
   const live = it.type === 'live';
   $('recBtn').disabled = false;
   $('recBtn').textContent = live ? '⏺ Enregistrer' : '⬇ Télécharger';
@@ -668,12 +1040,18 @@ function play(it) {
   $('audioBtn').classList.remove('pulse');
   status('▶ ' + title(it));
   if (window.AndroidPlayer) {   // Android : lecteur vidéo natif (son Dolby, pistes audio, plein écran)
-    AndroidPlayer.play(it.url, title(it), live, kind(it.url) === 'hls');
+    if (live && AndroidPlayer.setChannels) {   // pour zapper depuis le lecteur natif
+      const ch = zapList();
+      AndroidPlayer.setChannels(JSON.stringify(ch.map(c => ({ url: c.url, name: c.name, hls: kind(c.url) === 'hls' }))), Math.max(0, ch.findIndex(c => c.url === it.url)));
+    }
+    AndroidPlayer.play(it.url, title(it), live, kind(it.url) === 'hls', startAt, resumeKey(it));
+    if (startAt) status('▶ ' + title(it) + ' · reprise à ' + hms(startAt));
     $('audioBtn').hidden = true;
     return;
   }
-  if (!live && FF.installed) return probeThenPlay(it, token);
-  playNative(it);
+  if (startAt) { status('▶ ' + title(it) + ' · reprise à ' + hms(startAt)); $('resumeBtn').hidden = false; }
+  if (!live && FF.installed) return probeThenPlay(it, token, startAt);
+  playNative(it, null, startAt);
   if (!live && FF.available && !FF.installed) {
     watchSilence(it, token);
     // Premier film ou épisode : on propose tout de suite le module audio (son Dolby très courant).
@@ -750,15 +1128,15 @@ function setupAudioSelect(info, track) {
   $('audioBtn').hidden = true;
 }
 
-async function probeThenPlay(it, token) {
+async function probeThenPlay(it, token, startAt) {
   status('Analyse des pistes audio…');
   if (!it._info) { try { it._info = await probe(it.url); } catch { it._info = null; } }
   if (token !== playToken) return;
   const info = it._info;
   setupAudioSelect(info, 0);
-  status('▶ ' + title(it));
-  if (info && info.audio.length && !PLAYABLE.has(info.audio[0].codec)) startCompat(it, 0, 0);
-  else playNative(it);
+  status('▶ ' + title(it) + (startAt ? ' · reprise à ' + hms(startAt) : ''));
+  if (info && info.audio.length && !PLAYABLE.has(info.audio[0].codec)) startCompat(it, 0, startAt || 0);
+  else playNative(it, null, startAt);
 }
 
 $('audioSel').onchange = () => {
@@ -811,7 +1189,7 @@ function startCompat(it, track, ss) {
   $('cbar').hidden = live;
   $('cSeek').max = Math.max(1, Math.floor(duration));
   $('cDur').textContent = duration ? hms(duration) : '--:--';
-  status('▶ ' + title(it) + ' · son converti (mode compatibilité)');
+  status('▶ ' + title(it) + ' · son converti (mode compatibilité)' + (ss > 30 ? ' · ' + hms(ss) : ''));
   updateBar();
 }
 
@@ -882,18 +1260,362 @@ let anyRunning = false;
 async function refreshRecs() {
   try {
     const list = await (await fetch('/api/record/list')).json();
+    lastRecs = list;
     anyRunning = list.some(r => r.running);
-    $('recs').innerHTML = list.map(r => `
-      <div class="r">
-        ${r.running ? '<span class="dot"></span>' : (r.error ? '⚠' : '✔')}
+    $('recs').innerHTML = list.filter(r => r.running).map(r => `
+      <div class="r"><span class="dot"></span>
         <span class="n" title="${esc(r.path)}">${esc(r.name)} <span class="m">· ${r.started}</span></span>
-        <span class="m">${r.error ? esc(r.error) : size(r.bytes)}</span>
-        ${r.running ? `<button class="sec" onclick="post('/api/record/stop',{id:${r.id}}).then(refreshRecs)">■ Arrêter</button>` : ''}
+        <span class="m">${size(r.bytes)}</span>
+        <button class="sec" onclick="post('/api/record/stop',{id:${r.id}}).then(refreshRecs)">■ Arrêter</button>
       </div>`).join('');
+    renderRecBadge();
+    if (view === 'recView') renderRecView();
   } catch {}
 }
 setInterval(refreshRecs, 1500);
-window.addEventListener('beforeunload', e => { if (anyRunning) { e.preventDefault(); e.returnValue = ''; } });
+
+// ================= Vues =================
+let view = 'home', prevView = 'home';
+function showView(v) {
+  if (v !== view && view !== 'searchView') prevView = view;
+  view = v;
+  document.querySelectorAll('.view').forEach(e => e.classList.toggle('on', e.id === v));
+  document.querySelectorAll('#side .nav').forEach(b => b.classList.toggle('on',
+    v === 'browse' ? b.dataset.cat === cat : b.dataset.nav === v));
+  if (v === 'home') renderHome();
+  if (v === 'recView') renderRecView();
+}
+document.querySelectorAll('[data-nav]').forEach(b => b.onclick = () => { $('gq').value = ''; showView(b.dataset.nav); });
+
+// ================= Comptes =================
+let acctInfo = null, newSince = 0;
+const accounts = () => Array.isArray(cfg.accounts) ? cfg.accounts : [];
+const curAcc = () => accounts().find(a => a.id === cfg.current) || null;
+function migrateCfg() {
+  if (!cfg.accounts && cfg.last) {   // ancienne version : un seul compte mémorisé
+    cfg.accounts = [{ id: 'a1', name: 'Compte principal', ...cfg.last }];
+    cfg.current = 'a1'; delete cfg.last; saveCfg();
+  }
+  cfg.hidden = cfg.hidden || {}; cfg.lockOverride = cfg.lockOverride || {};
+}
+function updateAcctCard() {
+  const a = curAcc();
+  $('acctName').textContent = a ? a.name : 'Ajouter un compte';
+  $('acctAv').textContent = a ? (a.name.trim()[0] || '?').toUpperCase() : '+';
+  const dot = $('acctDot');
+  if (!a) { dot.className = 'off'; $('acctState').textContent = 'Aucun abonnement'; $('acctDetail').textContent = 'Ajoute ton abonnement pour commencer.'; $('acctUpd').textContent = ''; return; }
+  if (acctInfo && acctInfo.st && acctInfo.st !== 'Active') { dot.className = 'bad'; $('acctState').textContent = 'Abonnement inactif'; }
+  else { dot.className = ''; $('acctState').textContent = a.mode === 'xt' ? 'Abonnement actif' : 'Playlist M3U'; }
+  const lines = [];
+  if (acctInfo && acctInfo.exp) lines.push('Expire le ' + acctInfo.exp.toLocaleDateString('fr', { day: 'numeric', month: 'short', year: 'numeric' }));
+  if (acctInfo && acctInfo.max) lines.push(acctInfo.max + (acctInfo.max > 1 ? ' connexions autorisées' : ' connexion autorisée'));
+  if (!lines.length) lines.push(a.name);
+  $('acctDetail').innerHTML = lines.map(esc).join('<br>');
+  const up = a.updatedAt ? agoShort(a.updatedAt) : '';
+  $('acctUpd').textContent = up ? 'Mise à jour ' + up + (newSince ? ` · ${newSince} nouveauté${newSince > 1 ? 's' : ''}` : '') : '';
+}
+function agoShort(t) {
+  const m = Math.floor((Date.now() / 1000 - t) / 60);
+  return m < 1 ? "à l'instant" : m < 60 ? `il y a ${m} min` : m < 1440 ? `il y a ${Math.floor(m / 60)} h` : `il y a ${Math.floor(m / 1440)} j`;
+}
+setInterval(updateAcctCard, 60000);
+function refreshPlaylist() { const a = curAcc(); if (a) loadPlaylist(a); else openLoad(); }
+function openAccounts() {
+  const list = accounts();
+  $('accList').innerHTML = list.length ? list.map(a => `
+    <div class="opt">
+      <input type="radio" name="acc" class="chk" ${a.id === cfg.current ? 'checked' : ''} data-sw="${a.id}" aria-label="Utiliser ${esc(a.name)}">
+      <div class="grow"><b>${esc(a.name)}</b><small>${a.mode === 'xt' ? 'Xtream · ' + esc(withHttp(a.srv || '').replace(/^https?:\/\//, '')) : 'Playlist M3U'}</small></div>
+      <button class="sec" data-ed="${a.id}">Modifier</button>
+      <button class="sec" data-rm="${a.id}" aria-label="Supprimer ${esc(a.name)}">🗑</button>
+    </div>`).join('') : '<div class="empty">Aucun compte pour l\'instant.</div>';
+  $('dAccounts').showModal();
+}
+$('accList').onclick = e => {
+  const t = e.target, id = t.dataset.sw || t.dataset.ed || t.dataset.rm; if (!id) return;
+  const a = accounts().find(x => x.id === id); if (!a) return;
+  if (t.dataset.sw) { cfg.current = id; saveCfg(); acctInfo = null; $('dAccounts').close(); updateAcctCard(); loadPlaylist(a); }
+  if (t.dataset.ed) { $('dAccounts').close(); openLoad(a); }
+  if (t.dataset.rm && confirm(`Supprimer le compte « ${a.name} » ?`)) {
+    cfg.accounts = accounts().filter(x => x.id !== id);
+    if (cfg.current === id) cfg.current = cfg.accounts[0] ? cfg.accounts[0].id : null;
+    saveCfg(); updateAcctCard(); openAccounts();
+  }
+};
+
+// ================= Catégories masquées / verrouillées =================
+const ADULT = /(adult|xxx|porn|\+ ?18|18 ?\+|adulte|érotique|erotic|hot ?club)/i;
+let unlocked = new Set();   // catégories déverrouillées pour cette session
+const isHidden = (c, g) => (cfg.hidden[c] || []).includes(g);
+function isLocked(c, g) { const k = c + '|' + g; return k in cfg.lockOverride ? !!cfg.lockOverride[k] : ADULT.test(g); }
+function visible(it) {
+  const c = it.type === 'episode' ? 'series' : it.type;
+  if (isHidden(c, it.group)) return false;
+  return !isLocked(c, it.group) || unlocked.has(c + '|' + it.group);
+}
+
+// ---- code PIN (stocké sous forme d'empreinte SHA-256)
+async function sha(t) {
+  try { const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('tvoila:' + t)); return [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, '0')).join(''); }
+  catch { return 'x' + [...t].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7).toString(16); }
+}
+let pinResolve = null, pinIgnoreClose = false;
+function askPin(titleTxt, msg) {
+  $('pinTitle').textContent = titleTxt; $('pinMsg').textContent = msg || ''; $('pinErr').textContent = ''; $('pinIn').value = '';
+  $('dPin').showModal(); setTimeout(() => $('pinIn').focus(), 50);
+  return new Promise(r => pinResolve = r);
+}
+function pinDone(v) { const r = pinResolve; pinResolve = null; pinIgnoreClose = true; $('dPin').close(); if (r) r(v); }
+$('pinIn').addEventListener('keydown', e => { if (e.key === 'Enter') pinDone($('pinIn').value); });
+$('dPin').addEventListener('close', () => {
+  if (pinIgnoreClose) { pinIgnoreClose = false; return; }   // fermeture par « Valider »
+  if (pinResolve) { const r = pinResolve; pinResolve = null; r(null); }   // Échap ou Annuler
+});
+async function checkPin(msg) {
+  if (!cfg.pin) {   // pas encore de code : on en crée un
+    const ok = await setPin(msg + ' Crée d\'abord un code parental.');
+    return ok;
+  }
+  for (let i = 0; i < 3; i++) {
+    const v = await askPin('Code parental', i ? 'Code incorrect, réessaie.' : msg);
+    if (v === null) return false;
+    if (await sha(v) === cfg.pin) return true;
+  }
+  return false;
+}
+async function setPin(msg) {
+  if (cfg.pin) {
+    const old = await askPin('Code actuel', 'Saisis ton code actuel pour le changer.');
+    if (old === null || await sha(old) !== cfg.pin) { if (old !== null) status('Code incorrect.'); return false; }
+  }
+  const a = await askPin('Nouveau code', msg || 'Choisis un code à 4 chiffres.');
+  if (!a || !/^\d{4}$/.test(a)) { if (a !== null) status('Le code doit contenir 4 chiffres.'); return false; }
+  const b = await askPin('Confirme le code', 'Saisis-le une deuxième fois.');
+  if (a !== b) { status('Les deux codes ne correspondent pas.'); return false; }
+  cfg.pin = await sha(a); saveCfg(); updatePinState(); status('Code parental enregistré.');
+  return true;
+}
+function updatePinState() { $('pinState').textContent = cfg.pin ? 'Code parental défini ✔' : 'Aucun code défini'; }
+
+// ---- fenêtre Paramètres
+let hideCat = 'live', lockCat = 'live';
+function openSettings(tabName) {
+  $('ua').value = cfg.userAgent || '';
+  updatePinState(); renderHideList(); renderLockList();
+  setTab(tabName || 'cats');
+  if (!$('dSettings').open) $('dSettings').showModal();
+}
+function setTab(t) {
+  document.querySelectorAll('#setTabs button').forEach(b => b.className = b.dataset.st === t ? '' : 'sec');
+  document.querySelectorAll('[data-sp]').forEach(p => p.hidden = p.dataset.sp !== t);
+}
+document.querySelectorAll('#setTabs button').forEach(b => b.onclick = async () => {
+  if (b.dataset.st === 'pin' && cfg.pin && !(await checkPin('Saisis le code pour gérer le contrôle parental.'))) return;
+  setTab(b.dataset.st);
+});
+const groupsOf = c => [...new Set(data[c].map(x => x.group))].sort(coll.compare);
+function renderHideList() {
+  document.querySelectorAll('#hideTabs [data-hc]').forEach(b => b.className = b.dataset.hc === hideCat ? '' : 'sec');
+  const q = $('hideQ').value.toLowerCase(), gs = groupsOf(hideCat).filter(g => g.toLowerCase().includes(q));
+  $('hideList').innerHTML = gs.length ? gs.map(g => `<label class="opt" style="margin:0;color:var(--txt)"><input type="checkbox" class="chk" data-hg="${esc(g)}" ${isHidden(hideCat, g) ? '' : 'checked'}><span class="grow">${esc(g)}</span><small>${data[hideCat].filter(x => x.group === g).length}</small></label>`).join('')
+    : '<div class="empty">Aucune catégorie.</div>';
+}
+document.querySelectorAll('#hideTabs [data-hc]').forEach(b => b.onclick = () => { hideCat = b.dataset.hc; renderHideList(); });
+$('hideQ').oninput = renderHideList;
+$('hideList').onchange = e => {
+  const g = e.target.dataset.hg; if (g === undefined) return;
+  const set = new Set(cfg.hidden[hideCat] || []);
+  e.target.checked ? set.delete(g) : set.add(g);
+  cfg.hidden[hideCat] = [...set]; saveCfg(); afterFilterChange();
+};
+function hideAll(hide) {
+  const q = $('hideQ').value.toLowerCase(), gs = groupsOf(hideCat).filter(g => g.toLowerCase().includes(q));
+  const set = new Set(cfg.hidden[hideCat] || []);
+  gs.forEach(g => hide ? set.add(g) : set.delete(g));
+  cfg.hidden[hideCat] = [...set]; saveCfg(); renderHideList(); afterFilterChange();
+}
+function renderLockList() {
+  document.querySelectorAll('#lockTabs [data-lc]').forEach(b => b.className = b.dataset.lc === lockCat ? '' : 'sec');
+  const gs = groupsOf(lockCat);
+  $('lockList').innerHTML = gs.length ? gs.map(g => `<label class="opt" style="margin:0;color:var(--txt)"><input type="checkbox" class="chk" data-lg="${esc(g)}" ${isLocked(lockCat, g) ? 'checked' : ''}><span class="grow">${isLocked(lockCat, g) ? '🔒 ' : ''}${esc(g)}</span></label>`).join('')
+    : '<div class="empty">Aucune catégorie.</div>';
+}
+document.querySelectorAll('#lockTabs [data-lc]').forEach(b => b.onclick = () => { lockCat = b.dataset.lc; renderLockList(); });
+$('lockList').onchange = e => {
+  const g = e.target.dataset.lg; if (g === undefined) return;
+  cfg.lockOverride[lockCat + '|' + g] = e.target.checked;
+  unlocked.delete(lockCat + '|' + g);
+  saveCfg(); renderLockList(); afterFilterChange();
+};
+function afterFilterChange() { sorted = { live: null, movie: null, series: null }; if (view === 'browse') setCat(cat, true); if (view === 'home') renderHome(); }
+
+// ================= Accueil =================
+let homeItems = [];
+function homeCard(it, k, sub, pct) {
+  const bg = it.logo ? `style="background-image:url('${esc(proxied(it.logo))}')"` : '';
+  return `<button class="card" data-h="${k}"><span class="th" ${bg}><b>${it.logo ? '' : esc(it.name)}</b>${pct != null ? `<span class="bar2"><i style="width:${pct}%"></i></span>` : ''}</span>
+    <span class="s1">${esc(it.name)}</span><span class="s2">${esc(sub || '')}</span></button>`;
+}
+function homePoster(it, k, sub) {
+  const bg = it.logo ? `style="background-image:url('${esc(proxied(it.logo))}')"` : '';
+  return `<button class="poster" data-h="${k}"><span class="pi ${it.logo ? 'img' : ''}" ${bg}>${it.rating ? `<span class="rt">★ ${Math.round(it.rating * 10) / 10}</span>` : ''}<span>${esc(it.name)}</span></span>
+    <span class="s2">${esc([it.year, it.added ? ago(it.added) : ''].filter(Boolean).join(' · '))}</span></button>`;
+}
+function renderHome() {
+  homeItems = [];
+  const add = it => homeItems.push(it) - 1;
+  if (!curAcc() && !data.live.length && !data.movie.length) {
+    $('home').innerHTML = `<div class="welcome"><img src="logo-mark.svg" alt=""><h1><span style="color:var(--acc)">TV</span>oilà</h1>
+      <p>Ajoute ton abonnement (Xtream Codes ou playlist M3U) pour retrouver tes chaînes, tes films et tes séries.</p>
+      <button onclick="openLoad()" style="padding:11px 20px">＋ Ajouter mon abonnement</button>
+      <button class="sec" onclick="$('file').click()">📄 Ouvrir un fichier .m3u</button></div>`;
+    return;
+  }
+  let html = '';
+  // Reprendre
+  const byUrl = new Map(data.movie.map(m => [m.url, m]));
+  const resume = Object.entries(resumeMap).filter(([u, r]) => !u.startsWith('series:') && !r.done && r.pos > 30)
+    .sort((a, b) => b[1].t - a[1].t).slice(0, 12);
+  if (resume.length) {
+    html += `<section><div class="sec-h"><h2>Reprendre</h2></div><div class="rowc">` + resume.map(([u, r]) => {
+      const m = byUrl.get(u);
+      if (m && !visible(m)) return '';
+      const it = m || { type: 'movie', name: r.name, url: u, logo: '' };
+      const left = r.dur ? Math.max(1, Math.round((r.dur - r.pos) / 60)) : 0;
+      return homeCard(it, add(it), left ? (left >= 60 ? `${Math.floor(left / 60)} h ${String(left % 60).padStart(2, '0')} restantes` : `${left} min restantes`) : 'Arrêté à ' + hms(r.pos), r.dur ? Math.round(100 * r.pos / r.dur) : null);
+    }).join('') + `</div></section>`;
+  }
+  // En direct
+  let live = data.live.filter(x => favs.has(favKey(x)) && visible(x)).slice(0, 8);
+  const liveTitle = live.length ? 'Mes chaînes favorites' : 'En direct';
+  if (!live.length) live = data.live.filter(visible).slice(0, 6);
+  if (live.length) {
+    html += `<section><div class="sec-h"><span class="dotl"></span><h2>${liveTitle}</h2><button class="link" onclick="setCat('live')">Toutes les chaînes</button></div>
+      <div class="livebox">` + live.map(it => { const k = add(it); return row(it, 'h' + k, '').replace(`data-i="h${k}"`, `data-h="${k}"`); }).join('') + `</div></section>`;
+  }
+  // Nouveautés
+  for (const [c, label] of [['movie', 'Nouveautés films'], ['series', 'Nouveautés séries']]) {
+    const list = data[c].filter(x => x.added && visible(x)).sort((a, b) => b.added - a.added).slice(0, 14);
+    if (list.length) html += `<section><div class="sec-h"><h2>${label}</h2><button class="link" onclick="setCat('${c}')">Tout voir</button></div><div class="rowc">`
+      + list.map(it => homePoster(it, add(it))).join('') + `</div></section>`;
+  }
+  if (!html) html = `<div class="empty">Ta playlist est chargée : choisis Direct, Films ou Séries dans le menu.</div>`;
+  $('home').innerHTML = html;
+  observeEpg();
+}
+async function openItem(it) {
+  if (it.type === 'series') {
+    setCat('series'); openSeries = it; render();
+    try { await loadEpisodes(it); } catch (err) { status('Épisodes indisponibles : ' + err.message); }
+    if (openSeries === it) render();
+  } else { if (view !== 'browse') { cat = it.type === 'live' ? 'live' : it.type === 'episode' ? 'series' : 'movie'; setCat(cat); } play(it); }
+}
+$('home').onclick = e => {
+  const f = e.target.dataset.fav;
+  const el = e.target.closest('[data-h]'); if (!el) return;
+  const it = homeItems[+el.dataset.h]; if (!it) return;
+  if (f !== undefined || e.target.classList.contains('f')) { const k = favKey(it); favs.has(k) ? favs.delete(k) : favs.add(k); saveCfg(); return renderHome(); }
+  openItem(it);
+};
+$('home').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.ch')) { e.preventDefault(); e.target.click(); } });
+
+// ================= Recherche globale =================
+let searchItems = [], searchTimer = 0;
+$('gq').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(runSearch, 220); });
+$('gq').addEventListener('keydown', e => { if (e.key === 'Escape') { $('gq').value = ''; runSearch(); } });
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); $('gq').focus(); $('gq').select(); }
+});
+function runSearch() {
+  const q = $('gq').value.trim().toLowerCase();
+  if (q.length < 2) { if (view === 'searchView') showView(prevView === 'searchView' ? 'home' : prevView); return; }
+  if (view !== 'searchView') showView('searchView');
+  searchItems = [];
+  let html = '';
+  for (const [c, label] of [['live', 'Chaînes'], ['movie', 'Films'], ['series', 'Séries']]) {
+    const res = [];
+    for (const it of data[c]) { if (it.name.toLowerCase().includes(q) && visible(it)) { res.push(it); if (res.length >= 40) break; } }
+    if (!res.length) continue;
+    html += `<section><div class="sec-h"><h2>${label}</h2><span style="color:var(--mut);font-size:13px">${res.length >= 40 ? '40+' : res.length} résultat(s)</span></div>`;
+    html += c === 'live'
+      ? `<div class="livebox">` + res.map(it => { const k = searchItems.push(it) - 1; return row(it, 's' + k, '').replace(`data-i="s${k}"`, `data-s="${k}"`); }).join('') + `</div>`
+      : `<div class="rowc">` + res.map(it => homePoster(it, 0).replace('data-h="0"', `data-s="${searchItems.push(it) - 1}"`)).join('') + `</div>`;
+    html += `</section>`;
+  }
+  $('searchView').innerHTML = html || `<div class="empty">Aucun résultat pour « ${esc(q)} ».</div>`;
+  observeEpg();
+}
+$('searchView').onclick = e => {
+  const el = e.target.closest('[data-s]'); if (!el) return;
+  const it = searchItems[+el.dataset.s]; if (!it) return;
+  if (e.target.classList.contains('f')) { const k = favKey(it); favs.has(k) ? favs.delete(k) : favs.add(k); saveCfg(); return runSearch(); }
+  openItem(it);
+};
+
+// ================= Zapping =================
+function zapList() {
+  if (shown.length && shown.some(x => x.type === 'live')) return shown.filter(x => x.type === 'live');
+  return data.live.filter(visible);
+}
+function zap(d) {
+  if (!current || current.type !== 'live') return;
+  const list = zapList(); if (!list.length) return;
+  const i = list.findIndex(x => x.url === current.url);
+  const it = list[(i + d + list.length) % list.length];
+  play(it);
+  const el = document.querySelector('#list .ch.on'); if (el) el.scrollIntoView({ block: 'nearest' });
+}
+document.addEventListener('keydown', e => {
+  if (e.target.matches('input, textarea, select') || document.querySelector('dialog[open]')) return;
+  if (e.key === 'PageUp' || e.key === 'ChannelUp') { e.preventDefault(); zap(-1); }
+  if (e.key === 'PageDown' || e.key === 'ChannelDown') { e.preventDefault(); zap(1); }
+});
+
+// ================= Enregistrements et programmation =================
+let schedules = [], lastRecs = [];
+async function loadSchedules() { try { const r = await fetch('/api/schedule'); if (r.ok) schedules = await r.json(); } catch {} }
+let schedProg = null;
+function openSched(p) {
+  schedProg = p;
+  $('schedInfo').innerHTML = `<b>${esc(p.title)}</b><br>${esc(p.channel)} · ${new Date(p.start * 1000).toLocaleDateString('fr', { weekday: 'long', day: 'numeric', month: 'long' })}, ${hm(p.start)}–${hm(p.stop)}`
+    + (window.AndroidPlayer ? '' : `<br><small>TVoilà reste actif en arrière-plan jusqu'à la fin de l'enregistrement, même si tu fermes la fenêtre. L'ordinateur doit rester allumé.</small>`);
+  $('dSched').showModal();
+}
+async function confirmSched() {
+  const p = schedProg; if (!p) return;
+  const r = await post('/api/schedule/add', { name: `${p.channel} – ${p.title}`, url: p.url, start: Math.floor(p.start), stop: Math.floor(p.stop),
+    before: Math.max(0, +$('schedBefore').value || 0), after: Math.max(0, +$('schedAfter').value || 0) });
+  $('dSched').close();
+  if (r.ok) { status('⏺ Enregistrement programmé : ' + p.title + ' à ' + hm(p.start)); await loadSchedules(); renderRecBadge(); }
+  else status('Programmation impossible : ' + (await r.text()));
+}
+async function delSched(id) { await post('/api/schedule/del', { id }); await loadSchedules(); renderRecView(); }
+const SCH = { planned: '🕒 Prévu', recording: '⏺ En cours', done: '✔ Terminé', missed: '⚠ Manqué (application fermée)', failed: '⚠ Échec' };
+function renderRecBadge() {
+  const n = lastRecs.filter(r => r.running).length + schedules.filter(s => s.state === 'planned').length;
+  const run = lastRecs.filter(r => r.running).length;
+  $('recBadge').hidden = !n; $('recBadge').textContent = run ? run + ' en cours' : n + ' prévu' + (n > 1 ? 's' : '');
+}
+function renderRecView() {
+  if (view !== 'recView') return;
+  const sch = schedules.slice().sort((a, b) => a.start - b.start);
+  const upcoming = sch.filter(s => s.state === 'planned' || s.state === 'recording');
+  let html = `<section><div class="sec-h"><h2>Enregistrements programmés</h2></div><div class="panelbox">`;
+  html += upcoming.length ? upcoming.map(s => `<div class="r"><span class="n"><b>${esc(s.name)}</b><br><span class="m">${new Date(s.start * 1000).toLocaleDateString('fr', { weekday: 'short', day: 'numeric', month: 'short' })} · ${hm(s.start)}–${hm(s.stop)} · ${SCH[s.state] || s.state}</span></span>
+      <button class="sec" onclick="delSched(${s.id})">${s.state === 'recording' ? '■ Arrêter' : 'Annuler'}</button></div>`).join('')
+    : `<div class="empty">Rien de programmé. Ouvre une chaîne en direct, puis « 📅 Programme », et choisis ⏺ sur une émission.</div>`;
+  html += `</div></section><section><div class="sec-h"><h2>Mes enregistrements</h2><button class="link winonly" onclick="fetch('/api/openfolder',{method:'POST'})">Ouvrir le dossier</button></div><div class="panelbox">`;
+  html += lastRecs.length ? lastRecs.map(r => `<div class="r">${r.running ? '<span class="dot"></span>' : (r.error ? '⚠' : '✔')}
+      <span class="n" title="${esc(r.path)}"><b>${esc(r.name)}</b><br><span class="m">${esc(r.path)}</span></span>
+      <span class="m">${r.error ? esc(r.error) : size(r.bytes)}</span>
+      ${r.running ? `<button class="sec" onclick="post('/api/record/stop',{id:${r.id}}).then(refreshRecs)">■ Arrêter</button>` : ''}</div>`).join('')
+    : `<div class="empty">Aucun enregistrement depuis le lancement de TVoilà.</div>`;
+  const past = sch.filter(s => !(s.state === 'planned' || s.state === 'recording')).slice(-10).reverse();
+  if (past.length) html += past.map(s => `<div class="r"><span class="n">${esc(s.name)} <span class="m">· ${hm(s.start)}</span></span><span class="m">${SCH[s.state] || s.state}</span><button class="sec" onclick="delSched(${s.id})" aria-label="Retirer">✕</button></div>`).join('');
+  html += `</div></section>`;
+  $('recView').innerHTML = html;
+}
+setInterval(async () => { await loadSchedules(); renderRecBadge(); renderRecView(); }, 15000);
 
 // ================= Démarrage =================
 if (window.AndroidPlayer) document.body.classList.add('android');
@@ -901,8 +1623,13 @@ setInterval(() => fetch('/api/ping', { method: 'POST' }).catch(() => {}), 20000)
 fetch('/api/ping', { method: 'POST' });
 (async () => {
   cfg = await (await fetch('/api/config')).json();
+  migrateCfg();
   favs = new Set(cfg.favs || []);
-  if (cfg.last) loadPlaylist(cfg.last);
+  try { const info = await (await fetch('/api/info')).json(); $('aboutVer').textContent = 'Version ' + (info.version || '?'); } catch {}
+  await loadResume(); await loadSchedules(); renderRecBadge();
+  updateAcctCard();
+  showView('home');
+  const a = curAcc(); if (a) loadPlaylist(a);
 })();
 </script>
 </body>

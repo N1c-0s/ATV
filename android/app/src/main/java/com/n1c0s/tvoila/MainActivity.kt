@@ -1,4 +1,4 @@
-package com.n1c0s.moniptv
+package com.n1c0s.tvoila
 
 import android.Manifest
 import android.annotation.SuppressLint
@@ -47,7 +47,7 @@ class MainActivity : ComponentActivity() {
         val app = application as App
         app.server.onOpenFolder = {
             runOnUiThread {
-                Toast.makeText(this, "Tes enregistrements sont dans Films › MonIPTV (application Fichiers ou Galerie)", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, "Tes enregistrements sont dans Films › TVoila (application Fichiers ou Galerie)", Toast.LENGTH_LONG).show()
             }
         }
 
@@ -105,9 +105,14 @@ class MainActivity : ComponentActivity() {
 
     /** Appelé par l'interface web : ouvre une vidéo dans le lecteur natif. */
     private inner class Bridge {
+        /** Liste des chaînes pour zapper dans le lecteur natif. */
         @JavascriptInterface
-        fun play(url: String, title: String, live: Boolean, hls: Boolean) {
-            runOnUiThread { PlayerActivity.start(this@MainActivity, url, title, live, hls) }
+        fun setChannels(json: String, index: Int) { ChannelList.set(json, index) }
+
+        @JavascriptInterface
+        fun play(url: String, title: String, live: Boolean, hls: Boolean, startSec: Double, resumeKey: String) {
+            if (!live) ChannelList.clear()
+            runOnUiThread { PlayerActivity.start(this@MainActivity, url, title, live, hls, startSec, resumeKey) }
         }
     }
 
@@ -144,6 +149,11 @@ class MainActivity : ComponentActivity() {
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         WindowCompat.getInsetsController(window, window.decorView).show(WindowInsetsCompat.Type.systemBars())
         web.requestFocus()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        web.evaluateJavascript("window.appResumed && appResumed()", null)
     }
 
     override fun onDestroy() {
