@@ -17,6 +17,8 @@ Chaque modification envoyée sur `main` recompile automatiquement les deux versi
 - Connexion **Xtream Codes** (avec infos de l'abonnement) ou **playlist M3U** (lien ou fichier)
 - 3 catégories : **TV en direct**, **Films**, **Séries** (épisodes classés par saison)
 - Tris : derniers ajoutés, année, note, A → Z… et catégorie **Nouveautés (7 jours)**
+- **Choix de la piste audio** et lecture du son Dolby (AC3, E-AC3, DTS) sur Windows grâce au module
+  audio FFmpeg, téléchargé une seule fois à la demande (mode compatibilité avec barre de lecture)
 - Favoris, recherche, fenêtre de chargement détaillée avec messages d'erreur clairs
 - **Enregistrement** des chaînes en direct et **téléchargement** des films et épisodes
   - Windows : `Vidéos\MonIPTV`
@@ -27,6 +29,7 @@ Chaque modification envoyée sur `main` recompile automatiquement les deux versi
 ```
 web/          Interface partagée par Windows et Android (HTML/JS + hls.js + mpegts.js)
 main.go       Moteur Windows (Go, bibliothèque standard uniquement)
+ffmpeg.go     Module audio Windows : analyse des pistes et conversion du son (FFmpeg)
 android/      Application Android (Kotlin) : WebView + moteur local avec la même API
 docs/         Notes techniques (plan du portage Android)
 ```

@@ -43,7 +43,16 @@
   .back { display:flex; align-items:center; gap:8px; padding:10px; border-bottom:1px solid var(--line); background:#151a20; cursor:pointer; font-weight:600; }
   .season { padding:8px 10px; background:#151a20; color:var(--mut); font-size:12px; text-transform:uppercase; letter-spacing:.05em; }
   section { flex:1; display:flex; flex-direction:column; min-width:0; }
+  #stage { flex:1; display:flex; flex-direction:column; min-height:0; background:#000; }
+  #stage:fullscreen video { flex:1; }
   video { flex:1; width:100%; background:#000; min-height:0; }
+  #cbar { display:flex; align-items:center; gap:8px; padding:6px 10px; background:#0d1014; border-top:1px solid var(--line); font-variant-numeric:tabular-nums; color:var(--mut); }
+  #cbar[hidden] { display:none; }
+  #cbar button { padding:4px 9px; }
+  #cSeek { flex:1; min-width:60px; padding:0; accent-color:var(--acc); }
+  #cVol { width:80px; padding:0; accent-color:var(--acc); }
+  #audioSel { max-width:230px; }
+  .pulse { animation:pl 1s 4; } @keyframes pl { 50% { background:var(--acc); color:#fff; } }
   .bar { display:flex; align-items:center; gap:8px; padding:8px 14px; border-top:1px solid var(--line); background:var(--panel); }
   #status { flex:1; color:var(--mut); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   #recs { max-height:160px; overflow-y:auto; border-top:1px solid var(--line); }
@@ -80,6 +89,7 @@
     aside { width:100%; flex:1; border-right:0; }
     section { flex:none; }
     video { flex:none; aspect-ratio:16/9; height:auto; }
+    #stage { flex:none; } #cVol, #cBack { display:none; }
     #recs { max-height:90px; }
     .ch { padding:9px 10px; }
   }
@@ -111,9 +121,24 @@
     <div id="list"><div class="empty">Charge une playlist pour commencer.</div></div>
   </aside>
   <section>
-    <video id="v" controls autoplay></video>
+    <div id="stage">
+      <video id="v" controls autoplay></video>
+      <div id="cbar" hidden>
+        <button class="sec" id="cPlay" title="Lecture / pause">⏸</button>
+        <button class="sec" id="cBack" title="Reculer de 10 s">↺ 10</button>
+        <button class="sec" id="cFwd" title="Avancer de 30 s">30 ↻</button>
+        <span id="cTime">0:00</span>
+        <input type="range" id="cSeek" min="0" max="100" step="1" value="0">
+        <span id="cDur">0:00</span>
+        <button class="sec" id="cMute" title="Son">🔊</button>
+        <input type="range" id="cVol" min="0" max="1" step="0.05" value="1">
+        <button class="sec" id="cFull" title="Plein écran">⛶</button>
+      </div>
+    </div>
     <div class="bar">
       <span id="status">Prêt.</span>
+      <select id="audioSel" title="Piste audio" hidden></select>
+      <button id="audioBtn" class="sec" hidden onclick="audioClick()">🔊 Audio</button>
       <button id="recBtn" class="rec" disabled onclick="record()">⏺ Enregistrer</button>
     </div>
     <div id="recs"></div>
@@ -151,6 +176,19 @@
   <div id="pSteps"></div>
   <div id="pAcct"></div>
   <div class="row" id="pBtns"></div>
+</dialog>
+
+<dialog id="dFF">
+  <h3 style="margin:0 0 8px">🔊 Module audio</h3>
+  <p style="color:var(--mut);margin:0 0 10px;line-height:1.45">Beaucoup de films et de séries ont un son en <b>AC3, E-AC3 ou DTS</b> (Dolby), que la fenêtre de l'application ne sait pas lire.
+  Le module audio (<b>FFmpeg</b>, logiciel libre de référence) convertit le son à la volée et permet de <b>choisir la piste audio</b>.</p>
+  <p style="color:var(--mut);margin:0 0 10px;font-size:12.5px">Téléchargement unique d'environ 100 Mo depuis les builds officiels (github.com/BtbN/FFmpeg-Builds), installé dans ton dossier MonIPTV.</p>
+  <div class="pbar" id="ffBar" hidden><div></div></div>
+  <div id="ffMsg" style="color:var(--mut);min-height:18px"></div>
+  <div class="row" id="ffBtns">
+    <button class="sec" onclick="dFF.close()">Plus tard</button>
+    <button id="ffGo" onclick="ffInstall()">Installer</button>
+  </div>
 </dialog>
 
 <dialog id="dUrl">
@@ -593,10 +631,16 @@ $('q').oninput = render;
 $('grp').onchange = render;
 
 // ================= Lecture =================
+let FF = { available: false, installed: false };   // module audio (FFmpeg)
+let comp = null;        // mode compatibilité audio : { it, track, offset, duration }
+let playToken = 0;
+const PLAYABLE = new Set(['aac', 'mp3', 'opus', 'vorbis', 'flac', 'alac', 'pcm_s16le', 'pcm_s24le', 'pcm_f32le']);
+
 function stop() {
   if (hls) { hls.destroy(); hls = null; }
   if (ts) { ts.destroy(); ts = null; }
-  video.onerror = null; video.removeAttribute('src'); video.load();
+  video.onerror = null; video.onloadedmetadata = null; video.removeAttribute('src'); video.load();
+  comp = null; $('cbar').hidden = true; video.controls = true;
 }
 
 function kind(url) {
@@ -608,32 +652,209 @@ function kind(url) {
 
 const title = it => it.type === 'episode' ? `${it.show} – S${String(it.season).padStart(2,'0')}E${String(it.num).padStart(2,'0')} ${it.name.includes(it.show) ? '' : it.name}`.trim() : it.name;
 
-function play(it, forced) {
+function play(it) {
   if (!it.url) return;
+  const token = ++playToken;
   stop(); current = it; render();
   const live = it.type === 'live';
   $('recBtn').disabled = false;
   $('recBtn').textContent = live ? '⏺ Enregistrer' : '⬇ Télécharger';
+  $('audioSel').hidden = true;
+  $('audioBtn').hidden = !FF.available;
+  $('audioBtn').classList.remove('pulse');
   status('▶ ' + title(it));
+  if (!live && FF.installed) return probeThenPlay(it, token);
+  playNative(it);
+  if (!live && FF.available && !FF.installed) watchSilence(it, token);
+}
+
+// Lecture directe dans la fenêtre (hls.js, mpegts.js ou lecteur intégré).
+function playNative(it, forced, startAt) {
+  stop();
+  const live = it.type === 'live';
   const k = forced || kind(it.url), src = proxied(it.url);
   if (k === 'ts' && mpegts.isSupported()) {
     ts = mpegts.createPlayer({ type: 'mpegts', isLive: live, url: location.origin + src }, { enableStashBuffer: true, liveBufferLatencyChasing: live });
     ts.attachMediaElement(video); ts.load(); ts.play()?.catch?.(() => {});
-    ts.on(mpegts.Events.ERROR, () => { if (!forced) play(it, 'hls'); else status('Lecture impossible : ' + title(it)); });
+    ts.on(mpegts.Events.ERROR, () => { if (!forced) playNative(it, 'hls'); else status('Lecture impossible : ' + title(it)); });
   } else if (k === 'hls' && Hls.isSupported()) {
     hls = new Hls();
     hls.loadSource(src); hls.attachMedia(video);
     hls.on(Hls.Events.ERROR, (_, d) => {
       if (!d.fatal) return;
-      if (!forced) play(it, 'ts');
+      if (!forced) playNative(it, 'ts');
       else status('Lecture impossible : ' + title(it) + ' (' + d.details + ')');
     });
   } else {
     video.src = src;
-    video.onerror = () => status('Lecture impossible dans la fenêtre : ' + title(it) + ' (format non pris en charge). Tu peux quand même le télécharger.');
+    video.onerror = () => {
+      if (FF.installed) { status('Format non lu par la fenêtre : passage en mode compatibilité…'); startCompat(it, 0, startAt || 0); }
+      else { status('Format non lu par la fenêtre. Installe le module audio 🔊 pour le lire, ou télécharge-le.'); $('audioBtn').classList.add('pulse'); }
+    };
+    if (startAt > 0) video.onloadedmetadata = () => { video.currentTime = startAt; };
   }
   video.play().catch(() => {});
 }
+
+// Sans module audio : si un film joue sans aucun son décodé, on le signale.
+function watchSilence(it, token) {
+  setTimeout(() => {
+    if (token !== playToken || video.paused || video.currentTime < 2) return;
+    if (video.webkitAudioDecodedByteCount === 0) {
+      status('Pas de son ? Le son de ce film est sans doute en Dolby (AC3/DTS) : installe le module audio 🔊');
+      $('audioBtn').classList.add('pulse');
+    }
+  }, 6000);
+}
+
+// ---------- Pistes audio
+const LANG_FIX = { fre: 'fr', fra: 'fr', ger: 'de', deu: 'de', dut: 'nl', nld: 'nl', chi: 'zh', zho: 'zh', cze: 'cs', gre: 'el', per: 'fa',
+  rum: 'ro', slo: 'sk', alb: 'sq', arm: 'hy', baq: 'eu', geo: 'ka', ice: 'is', mac: 'mk', may: 'ms', wel: 'cy', eng: 'en', spa: 'es',
+  ita: 'it', por: 'pt', ara: 'ar', tur: 'tr', rus: 'ru', jpn: 'ja', kor: 'ko', pol: 'pl', hin: 'hi', swe: 'sv', nor: 'no', dan: 'da', fin: 'fi' };
+let langNames; try { langNames = new Intl.DisplayNames(['fr'], { type: 'language' }); } catch {}
+function langLabel(l) {
+  if (!l || l === 'und') return 'Langue inconnue';
+  try { const n = langNames.of(LANG_FIX[l] || l); return n[0].toUpperCase() + n.slice(1); } catch { return l; }
+}
+function trackLabel(a) {
+  const ch = a.channels > 2 ? (a.channels === 6 ? '5.1' : a.channels === 8 ? '7.1' : a.channels + ' canaux') : a.channels === 1 ? 'mono' : 'stéréo';
+  return `${langLabel(a.lang)} · ${a.codec.toUpperCase().replace('_', ' ')} ${ch}${a.title ? ' · ' + a.title : ''}`;
+}
+
+async function probe(url) {
+  const r = await post('/api/probe', { url });
+  if (!r.ok) throw new Error((await r.text()).trim());
+  return r.json();
+}
+
+function setupAudioSelect(info, track) {
+  const sel = $('audioSel');
+  if (!info || !info.audio.length) { sel.hidden = true; return; }
+  sel.innerHTML = info.audio.map(a => `<option value="${a.index}">🔊 ${esc(trackLabel(a))}</option>`).join('');
+  sel.value = track;
+  sel.hidden = false;
+  $('audioBtn').hidden = true;
+}
+
+async function probeThenPlay(it, token) {
+  status('Analyse des pistes audio…');
+  if (!it._info) { try { it._info = await probe(it.url); } catch { it._info = null; } }
+  if (token !== playToken) return;
+  const info = it._info;
+  setupAudioSelect(info, 0);
+  status('▶ ' + title(it));
+  if (info && info.audio.length && !PLAYABLE.has(info.audio[0].codec)) startCompat(it, 0, 0);
+  else playNative(it);
+}
+
+$('audioSel').onchange = () => {
+  const it = current; if (!it || !it._info) return;
+  const idx = +$('audioSel').value, a = it._info.audio[idx];
+  const pos = position();
+  if (idx === 0 && PLAYABLE.has(a.codec) && it.type !== 'live') playNative(it, null, pos);
+  else startCompat(it, idx, it.type === 'live' ? 0 : pos);
+  $('audioSel').value = idx;
+};
+
+// Bouton 🔊 : installe le module, ou analyse les pistes d'une chaîne en direct.
+async function audioClick() {
+  if (!FF.installed) return openFF();
+  const it = current; if (!it) return;
+  const token = ++playToken;
+  stop();   // libère la connexion (beaucoup d'abonnements n'en autorisent qu'une)
+  status('Analyse des pistes audio…');
+  try { it._info = await probe(it.url); } catch (e) { it._info = null; status('Analyse impossible : ' + e.message); }
+  if (token !== playToken) return;
+  const info = it._info;
+  setupAudioSelect(info, 0);
+  if (!info || info.audio.length <= 1 && (!info.audio.length || PLAYABLE.has(info.audio[0].codec))) {
+    if (info) status('Une seule piste audio sur ' + title(it));
+    $('audioBtn').hidden = false; return playNative(it);
+  }
+  status('▶ ' + title(it) + ' · choisis la piste audio en bas');
+  if (it.type === 'live' && PLAYABLE.has(info.audio[0].codec)) playNative(it);
+  else startCompat(it, 0, it.type === 'live' ? 0 : position());
+}
+
+// ---------- Mode compatibilité (son converti par FFmpeg)
+function position() { return comp ? comp.offset + (video.currentTime || 0) : (video.currentTime || 0); }
+
+function startCompat(it, track, ss) {
+  const live = it.type === 'live';
+  const duration = (it._info && it._info.duration) || 0;
+  if (hls) { hls.destroy(); hls = null; }
+  if (ts) { ts.destroy(); ts = null; }
+  video.onerror = null; video.onloadedmetadata = null; video.removeAttribute('src');
+  ss = Math.max(0, Math.min(ss || 0, duration ? duration - 5 : ss || 0));
+  comp = { it, track, offset: ss, duration };
+  const url = `/transcode?u=${encodeURIComponent(it.url)}&a=${track}` + (ss > 0 ? `&ss=${ss.toFixed(1)}` : '');
+  ts = mpegts.createPlayer({ type: 'mpegts', isLive: live, url: location.origin + url },
+    { enableStashBuffer: true, liveBufferLatencyChasing: live, stashInitialSize: 512 * 1024 });
+  ts.attachMediaElement(video); ts.load(); ts.play()?.catch?.(() => {});
+  ts.on(mpegts.Events.ERROR, () => status('Lecture impossible en mode compatibilité : ' + title(it)));
+  // En direct : contrôles habituels. Films : barre maison pour pouvoir avancer/reculer.
+  video.controls = live;
+  $('cbar').hidden = live;
+  $('cSeek').max = Math.max(1, Math.floor(duration));
+  $('cDur').textContent = duration ? hms(duration) : '--:--';
+  status('▶ ' + title(it) + ' · son converti (mode compatibilité)');
+  updateBar();
+}
+
+const hms = t => { t = Math.max(0, Math.floor(t)); const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = t % 60;
+  return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0'); };
+let seeking = false;
+function updateBar() {
+  if (!comp) return;
+  const p = position();
+  $('cTime').textContent = hms(p);
+  if (!seeking) $('cSeek').value = Math.floor(p);
+  $('cPlay').textContent = video.paused ? '▶' : '⏸';
+  $('cMute').textContent = video.muted || video.volume === 0 ? '🔇' : '🔊';
+}
+video.addEventListener('timeupdate', updateBar);
+video.addEventListener('play', updateBar);
+video.addEventListener('pause', updateBar);
+const seekTo = t => { if (comp) startCompat(comp.it, comp.track, t); };
+$('cSeek').oninput = () => { seeking = true; $('cTime').textContent = hms(+$('cSeek').value); };
+$('cSeek').onchange = () => { seeking = false; seekTo(+$('cSeek').value); };
+$('cPlay').onclick = () => video.paused ? video.play() : video.pause();
+$('cBack').onclick = () => seekTo(position() - 10);
+$('cFwd').onclick = () => seekTo(position() + 30);
+$('cMute').onclick = () => { video.muted = !video.muted; updateBar(); };
+$('cVol').oninput = () => { video.volume = +$('cVol').value; video.muted = false; updateBar(); };
+$('cFull').onclick = () => document.fullscreenElement ? document.exitFullscreen() : $('stage').requestFullscreen();
+video.addEventListener('dblclick', () => { if (comp && !comp.it.type.includes('live')) $('cFull').click(); });
+
+// ---------- Installation du module audio
+function openFF() {
+  $('ffMsg').textContent = ''; $('ffBar').hidden = true; $('ffGo').disabled = false;
+  $('dFF').showModal();
+}
+async function ffInstall() {
+  $('ffGo').disabled = true; $('ffBar').hidden = false;
+  await fetch('/api/ffmpeg/install', { method: 'POST' });
+  const t = setInterval(async () => {
+    const st = await (await fetch('/api/ffmpeg/status')).json();
+    FF = st;
+    const bar = $('ffBar').firstElementChild;
+    if (st.downloading) {
+      bar.style.width = (st.total ? Math.round(100 * st.got / st.total) : 50) + '%';
+      $('ffMsg').textContent = st.total ? `${mb(st.got)} sur ${mb(st.total)}` : `${mb(st.got)} reçus…`;
+      return;
+    }
+    clearInterval(t);
+    if (st.installed) {
+      bar.style.width = '100%'; $('ffBar').className = 'pbar ok';
+      $('ffMsg').textContent = 'Module audio installé ✔';
+      setTimeout(() => { $('dFF').close(); $('ffBar').className = 'pbar'; if (current) { current._info = null; play(current); } }, 1000);
+    } else {
+      $('ffBar').className = 'pbar err'; $('ffGo').disabled = false;
+      $('ffMsg').textContent = 'Échec : ' + (st.error || 'erreur inconnue');
+    }
+  }, 500);
+}
+fetch('/api/ffmpeg/status').then(r => r.ok ? r.json() : { available: false }).then(st => { FF = st; }).catch(() => {});
 
 // ================= Enregistrement / téléchargement =================
 async function record() {

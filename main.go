@@ -601,6 +601,7 @@ func main() {
 	mux.Handle("/", http.FileServer(http.FS(sub)))
 	mux.HandleFunc("/proxy", handleProxy)
 	api(mux)
+	ffAPI(mux)
 
 	// Protection : seules les requêtes venant de notre propre fenêtre sont acceptées.
 	host := ln.Addr().String()
@@ -627,6 +628,7 @@ func main() {
 			"--window-size=1300,800",
 			"--no-first-run", "--no-default-browser-check",
 			"--autoplay-policy=no-user-gesture-required",
+			"--enable-blink-features=AudioVideoTracks",
 			"--disable-features=msEdgeSidebarV2,msHubApps",
 		)
 		if cmd.Start() == nil {
