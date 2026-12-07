@@ -22,7 +22,7 @@ jobs:
           go install github.com/tc-hib/go-winres@latest
           go-winres simply --arch amd64 --icon winres/icon.png --manifest gui \
             --product-name "TVoilà" --file-description "TVoilà - lecteur IPTV" \
-            --company "N1c-0s" --copyright "© 2026 N1c-0s" --original-filename TVoila.exe \
+            --copyright "© 2026 N1c-0s" --original-filename TVoila.exe \
             --product-version 1.0.${{ github.run_number }}.0 --file-version 1.0.${{ github.run_number }}.0
       - name: Compiler
         run: |

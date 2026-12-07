@@ -60,6 +60,7 @@ dependencies {
     // Chromecast
     implementation("androidx.media3:media3-cast:1.5.0")
     implementation("androidx.mediarouter:mediarouter:1.7.0")
+    implementation("androidx.fragment:fragment-ktx:1.8.5")
     // Décodage logiciel du son Dolby (AC3, E-AC3, DTS, TrueHD) quand le téléphone ne sait pas le faire
     implementation("org.jellyfin.media3:media3-ffmpeg-decoder:1.5.0+1")
 }
