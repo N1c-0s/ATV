@@ -96,6 +96,12 @@ class LocalServer(private val ctx: Context, private val recorder: Recorder) : Na
                     } else json(ResumeStore.all(ctx))
                 }
                 "/api/openfolder" -> { onOpenFolder?.invoke(); text(200, "") }
+                "/api/cast/status" -> json(CastHub.status())
+                "/api/cast/start" -> try { CastHub.start(ctx, this); json(CastHub.status()) } catch (e: Exception) { text(500, "impossible d'ouvrir le partage réseau : " + (e.message ?: "")) }
+                "/api/cast/stop" -> { CastHub.stop(ctx); json(CastHub.status()) }
+                "/api/cast/newcode" -> { CastHub.newCode(ctx); json(CastHub.status()) }
+                "/api/cast/play" -> { CastHub.play(ctx, bodyJson(s)); json(CastHub.status()) }
+                "/api/cast/cmd" -> { CastHub.cmd(ctx, bodyJson(s)); json(CastHub.status()) }
                 else -> asset(if (path == "/") "/index.html" else path)
             }
         } catch (e: Exception) {
@@ -103,7 +109,7 @@ class LocalServer(private val ctx: Context, private val recorder: Recorder) : Na
         }
     }
 
-    private fun asset(path: String): Response {
+    fun asset(path: String): Response {
         if (path.contains("..")) return text(404, "introuvable")
         return try {
             val input = ctx.assets.open("web$path")
@@ -147,7 +153,7 @@ class LocalServer(private val ctx: Context, private val recorder: Recorder) : Na
         return r
     }
 
-    private fun proxy(s: IHTTPSession): Response {
+    fun proxy(s: IHTTPSession, prefix: String = "/proxy?u="): Response {
         val target = s.parameters["u"]?.firstOrNull() ?: ""
         if (!target.startsWith("http://") && !target.startsWith("https://")) return text(400, "adresse invalide")
         val resp = try { Net.get(target, s.headers["range"]) } catch (e: Exception) { return text(502, Net.friendly(e)) }
@@ -155,7 +161,7 @@ class LocalServer(private val ctx: Context, private val recorder: Recorder) : Na
         val input = BufferedInputStream(body.byteStream(), 64 * 1024)
         val peek = Net.peek(input)
         if (Net.looksLikeM3U8(target, resp.header("Content-Type"), peek)) {
-            val out = Net.rewriteM3U8(Net.readAll(input), resp.request.url.toString())
+            val out = Net.rewriteM3U8(Net.readAll(input), resp.request.url.toString(), prefix)
             resp.close()
             val r = newFixedLengthResponse(status(resp.code), "application/vnd.apple.mpegurl", out)
             r.addHeader("Cache-Control", "no-cache")

@@ -64,16 +64,16 @@ object Net {
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
 
     /** Réécrit une playlist HLS pour que tous les segments passent par le relais local. */
-    fun rewriteM3U8(body: String, base: String): String = buildString {
+    fun rewriteM3U8(body: String, base: String, prefix: String = "/proxy?u="): String = buildString {
         for (raw in body.split("\n")) {
             val l = raw.trimEnd('\r')
             val t = l.trim()
             when {
                 t.isEmpty() -> append(l)
                 t.startsWith("#") -> append(uriAttr.replace(l) { m ->
-                    "URI=\"/proxy?u=" + enc(resolve(base, m.groupValues[1])) + "\""
+                    "URI=\"" + prefix + enc(resolve(base, m.groupValues[1])) + "\""
                 })
-                else -> append("/proxy?u=").append(enc(resolve(base, t)))
+                else -> append(prefix).append(enc(resolve(base, t)))
             }
             append("\n")
         }

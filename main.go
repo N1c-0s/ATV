@@ -132,7 +132,7 @@ func resolve(base *url.URL, ref string) string {
 }
 
 // Réécrit une playlist HLS pour que tous les segments passent par le relais local.
-func rewriteM3U8(body string, base *url.URL) string {
+func rewriteM3U8(body string, base *url.URL, prefix string) string {
 	var sb strings.Builder
 	for _, line := range strings.Split(body, "\n") {
 		l := strings.TrimRight(line, "\r")
@@ -143,10 +143,10 @@ func rewriteM3U8(body string, base *url.URL) string {
 		case strings.HasPrefix(t, "#"):
 			sb.WriteString(uriAttr.ReplaceAllStringFunc(l, func(m string) string {
 				inner := uriAttr.FindStringSubmatch(m)[1]
-				return `URI="/proxy?u=` + url.QueryEscape(resolve(base, inner)) + `"`
+				return `URI="` + prefix + url.QueryEscape(resolve(base, inner)) + `"`
 			}))
 		default:
-			sb.WriteString("/proxy?u=" + url.QueryEscape(resolve(base, t)))
+			sb.WriteString(prefix + url.QueryEscape(resolve(base, t)))
 		}
 		sb.WriteString("\n")
 	}
@@ -162,7 +162,10 @@ func looksLikeM3U8(u, ctype string, peek []byte) bool {
 
 // ---------------------------------------------------------------- relais (proxy)
 
-func handleProxy(w http.ResponseWriter, r *http.Request) {
+func handleProxy(w http.ResponseWriter, r *http.Request) { proxyWith(w, r, "/proxy?u=") }
+
+// proxyWith relaie un flux ; prefix est l'adresse locale donnée aux segments HLS.
+func proxyWith(w http.ResponseWriter, r *http.Request, prefix string) {
 	target := r.URL.Query().Get("u")
 	if !strings.HasPrefix(target, "http://") && !strings.HasPrefix(target, "https://") {
 		http.Error(w, "adresse invalide", 400)
@@ -179,7 +182,7 @@ func handleProxy(w http.ResponseWriter, r *http.Request) {
 	peek, _ := br.Peek(7)
 	if looksLikeM3U8(target, resp.Header.Get("Content-Type"), peek) {
 		b, _ := io.ReadAll(io.LimitReader(br, 20<<20))
-		out := rewriteM3U8(string(b), resp.Request.URL)
+		out := rewriteM3U8(string(b), resp.Request.URL, prefix)
 		w.Header().Set("Content-Type", "application/vnd.apple.mpegurl")
 		w.Header().Set("Cache-Control", "no-cache")
 		w.WriteHeader(resp.StatusCode)
@@ -668,6 +671,7 @@ func main() {
 	ffAPI(mux)
 	resumeAPI(mux)
 	scheduleAPI(mux)
+	castAPI(mux)
 
 	// Protection : seules les requêtes venant de notre propre fenêtre sont acceptées.
 	host := ln.Addr().String()
@@ -694,8 +698,15 @@ func main() {
 func waitForPings() {
 	for {
 		time.Sleep(10 * time.Second)
-		if time.Since(time.Unix(lastPing.Load(), 0)) > 3*time.Minute && !activeRecordings() && !hasPendingSchedules() {
+		if time.Since(time.Unix(lastPing.Load(), 0)) > 3*time.Minute && !activeRecordings() && !hasPendingSchedules() && !castActive() {
 			return
 		}
 	}
+}
+
+// Une TV regarde quelque chose via TVoilà : on reste actif.
+func castActive() bool {
+	cast.Lock()
+	defer cast.Unlock()
+	return cast.on && time.Since(cast.lastSeen) < time.Minute && cast.play != nil
 }

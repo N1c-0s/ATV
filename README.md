@@ -31,6 +31,9 @@ Chaque modification envoyée sur `main` recompile automatiquement les deux versi
 - **Catégories masquées** et **contrôle parental** par code PIN (catégories adultes verrouillées d'office)
 - **Enregistrement** des chaînes, **téléchargement** des films/épisodes, **enregistrement programmé** depuis le guide
 - **Choix de la piste audio** ; son Dolby (AC3/E-AC3/DTS) via FFmpeg (module téléchargé à la demande sur Windows, intégré sur Android)
+- **Diffuser vers une TV sans rien y installer** (bouton 📺) : la TV (Samsung, LG, Sony, Philips…) ouvre une page
+  dans son navigateur internet, saisit un code, et TVoilà (PC ou téléphone) y envoie les vidéos ; télécommande à l'écran,
+  son converti par FFmpeg sur Windows si la TV n'a pas de son
 - **Chromecast** depuis le lecteur Android
 - Bouton **Actualiser la playlist** avec le nombre de nouveautés
 
@@ -44,6 +47,7 @@ main.go       Moteur Windows (Go) : fenêtre, relais des flux, enregistrements
 ffmpeg.go     Module audio Windows (pistes, conversion du son)
 resume.go     Reprise de lecture
 schedule.go   Enregistrements programmés
+castserver.go Diffusion vers le navigateur d'une TV (web/tv.html)
 android/      Application Android (Kotlin) : WebView + moteur local avec la même API, lecteur Media3
 brand/        Logo, icônes et bannière (SVG et PNG)
 docs/         Notes techniques

@@ -14,12 +14,14 @@ import android.os.PowerManager
 /** Service au premier plan : empêche Android d'arrêter l'application pendant un enregistrement. */
 class RecordService : Service() {
     private var wake: PowerManager.WakeLock? = null
+    private var wifi: android.net.wifi.WifiManager.WifiLock? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val active = intent?.getIntExtra("active", 0) ?: 0
-        if (active <= 0) {
+        val cast = intent?.getBooleanExtra("cast", false) ?: false
+        if (active <= 0 && !cast) {
             stop()
             return START_NOT_STICKY
         }
@@ -34,7 +36,10 @@ class RecordService : Service() {
         val n = builder
             .setSmallIcon(R.drawable.ic_notif)
             .setContentTitle("TVoilà")
-            .setContentText(if (active == 1) "1 enregistrement en cours" else "$active enregistrements en cours")
+            .setContentText(listOfNotNull(
+                if (cast) "📺 Diffusion vers la TV" else null,
+                if (active == 1) "1 enregistrement en cours" else if (active > 1) "$active enregistrements en cours" else null
+            ).joinToString(" · "))
             .setOngoing(true)
             .setContentIntent(open)
             .build()
@@ -43,6 +48,11 @@ class RecordService : Service() {
         } else {
             startForeground(1, n)
         }
+        if (cast && wifi == null) {   // garde le Wi-Fi actif écran éteint, pour la TV
+            @Suppress("DEPRECATION")
+            wifi = (applicationContext.getSystemService(WIFI_SERVICE) as android.net.wifi.WifiManager)
+                .createWifiLock(android.net.wifi.WifiManager.WIFI_MODE_FULL_HIGH_PERF, "TVoila:cast").apply { acquire() }
+        } else if (!cast) { wifi?.let { if (it.isHeld) it.release() }; wifi = null }
         if (wake == null) {
             wake = getSystemService(PowerManager::class.java)
                 .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "TVoila:rec").apply { acquire(12 * 60 * 60 * 1000L) }
@@ -51,6 +61,8 @@ class RecordService : Service() {
     }
 
     private fun stop() {
+        wifi?.let { if (it.isHeld) it.release() }
+        wifi = null
         wake?.let { if (it.isHeld) it.release() }
         wake = null
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) stopForeground(STOP_FOREGROUND_REMOVE)
@@ -59,6 +71,7 @@ class RecordService : Service() {
     }
 
     override fun onDestroy() {
+        wifi?.let { if (it.isHeld) it.release() }
         wake?.let { if (it.isHeld) it.release() }
         super.onDestroy()
     }

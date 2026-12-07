@@ -133,6 +133,17 @@
   @keyframes b { 50% { opacity:.2; } }
   .panelbox { background:var(--panel); border:1px solid var(--line); border-radius:14px; overflow:hidden; }
 
+  #castBtn.on { color:var(--acc); border-color:var(--acc); }
+  #castBtn.tv { color:#06121F; background:var(--ok); border-color:var(--ok); }
+  #castPanel { display:none; flex:1; flex-direction:column; align-items:center; justify-content:center; gap:14px; padding:24px; background:radial-gradient(circle at 50% 40%, #16263b, var(--bg) 70%); text-align:center; }
+  #castPanel.on { display:flex; }
+  #castPanel .big { font-family:var(--head); font-size:24px; font-weight:700; max-width:90%; }
+  #castPanel .ctl { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; }
+  #castPanel .ctl button { min-width:52px; font-size:16px; }
+  #castSeek { width:min(520px,90%); accent-color:var(--acc); padding:0; }
+  .castaddr { font-family:var(--head); font-size:26px; font-weight:700; color:var(--acc); user-select:text; background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:10px 14px; margin:6px 0; text-align:center; }
+  .castcode { font-family:var(--head); font-size:40px; font-weight:700; letter-spacing:.18em; text-align:center; margin:4px 0; }
+  body.android #castPanel { flex:none; min-height:300px; }
   /* ---------- fenêtres ---------- */
   dialog { background:var(--panel); color:var(--txt); border:1px solid var(--line2); border-radius:14px; width:min(500px,92vw); padding:20px 22px; }
   dialog::backdrop { background:#000a; }
@@ -173,6 +184,7 @@
 
   /* ---------- Android : vidéo dans le lecteur natif ---------- */
   body.android #stage { display:none; }
+  body.casting #stage { display:none; }
   body.android section#player { flex:none; }
   body.android #browse aside { flex:1; width:auto; }
   body.android .winonly { display:none; }
@@ -228,6 +240,7 @@
     <label class="search"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
       <input id="gq" placeholder="Rechercher une chaîne, un film, une série…" aria-label="Recherche globale"><span class="kbd">Ctrl K</span></label>
     <span class="sp"></span>
+    <button class="sec ibtn" id="castBtn" onclick="openCast()" aria-label="Diffuser vers une TV" title="Diffuser vers une TV"><svg class="i" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M6 14a4 4 0 0 1 4 4M6 10a8 8 0 0 1 8 8"/></svg></button>
     <button class="sec ibtn mrefresh" onclick="refreshPlaylist()" aria-label="Actualiser la playlist" title="Actualiser la playlist"><svg class="i" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></button>
     <button class="sec ibtn" onclick="openSettings()" aria-label="Paramètres" title="Paramètres"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
     <button class="sec" id="acctBtn" onclick="openAccounts()"><span class="av" id="acctAv">+</span><span class="nm" id="acctName">Ajouter un compte</span>
@@ -248,6 +261,27 @@
       <div id="list"><div class="empty">Charge une playlist pour commencer.</div></div>
     </aside>
     <section id="player">
+      <div id="castPanel">
+        <svg class="i" viewBox="0 0 24 24" style="width:48px;height:48px;color:var(--acc)"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8"/></svg>
+        <div style="color:var(--mut)">📺 Lecture sur la TV</div>
+        <div class="big" id="castTitle"></div>
+        <div id="castState" style="color:var(--mut)"></div>
+        <input type="range" id="castSeek" min="0" max="100" value="0" aria-label="Position sur la TV">
+        <div class="ctl">
+          <button class="sec" onclick="castCmd('rel',-30)" title="Reculer de 30 s">↺ 30</button>
+          <button class="sec" onclick="castCmd('rel',-10)" title="Reculer de 10 s">↺ 10</button>
+          <button id="castPP" onclick="castCmd('toggle')" title="Lecture / pause">⏯</button>
+          <button class="sec" onclick="castCmd('rel',30)" title="Avancer de 30 s">30 ↻</button>
+          <button class="sec" onclick="castCmd('rel',300)" title="Avancer de 5 min">5 min ↻</button>
+        </div>
+        <div class="ctl">
+          <button class="sec" onclick="castVol(-0.1)" aria-label="Baisser le volume de la TV">🔉</button>
+          <button class="sec" onclick="castVol(0.1)" aria-label="Monter le volume de la TV">🔊</button>
+          <button class="sec winonly" id="castConv" onclick="castConvert()" title="Si la TV n'a pas de son : le son est converti par TVoilà">Son converti</button>
+          <button class="sec" onclick="castHere()">⤓ Regarder ici</button>
+          <button class="rec" onclick="castCmd('stop')">■ Arrêter la TV</button>
+        </div>
+      </div>
       <div id="stage">
         <video id="v" controls autoplay></video>
         <div id="cbar" hidden>
@@ -404,6 +438,25 @@
   <input id="pinIn" type="password" inputmode="numeric" maxlength="4" autocomplete="off" style="font-size:22px;letter-spacing:.5em;text-align:center">
   <div id="pinErr" style="color:#ff8a8d;min-height:18px;margin-top:6px"></div>
   <div class="row"><button class="sec" onclick="pinDone(null)">Annuler</button><button onclick="pinDone($('pinIn').value)">Valider</button></div>
+</dialog>
+
+<dialog id="dCast" style="width:min(520px,94vw)">
+  <h3>📺 Diffuser vers une TV</h3>
+  <div id="castOff">
+    <p style="color:var(--mut);line-height:1.55;margin:6px 0 10px">Regarde tes chaînes et tes films sur n'importe quelle TV connectée (Samsung, LG, Sony, Philips…), <b>sans rien y installer</b> : la TV ouvre simplement une page dans son navigateur internet.</p>
+    <p style="color:var(--mut);line-height:1.55;margin:0 0 6px;font-size:12.5px">La TV et cet appareil doivent être sur le même Wi-Fi. Le flux passe par cet appareil, qui doit rester allumé pendant la diffusion.<span class="winonly"> Windows peut demander une fois l'autorisation du pare-feu : accepte pour les réseaux privés.</span></p>
+    <div class="row"><button class="sec" onclick="dCast.close()">Fermer</button><button onclick="castStart()">Activer la diffusion</button></div>
+  </div>
+  <div id="castOn" hidden>
+    <p style="margin:6px 0 4px"><b>1.</b> Sur la TV, ouvre le <b>navigateur internet</b> et tape cette adresse :</p>
+    <div id="castAddr"></div>
+    <p style="margin:10px 0 4px"><b>2.</b> Saisis ce code sur la TV :</p>
+    <div class="castcode" id="castCode"></div>
+    <p id="castConn" style="margin:10px 0;font-weight:600"></p>
+    <label class="opt" style="margin:0;color:var(--txt)"><input type="checkbox" class="chk" id="castAuto"><span class="grow">Envoyer automatiquement les vidéos sur la TV quand elle est connectée</span></label>
+    <p style="color:var(--mut);font-size:12.5px;margin:8px 0 0">Astuce : ajoute la page en favori sur la TV, l'adresse et le code restent les mêmes.</p>
+    <div class="row"><button class="sec" onclick="castNewCode()">Nouveau code</button><button class="sec" onclick="castStopAll()">Désactiver</button><button onclick="dCast.close()">OK</button></div>
+  </div>
 </dialog>
 
 <dialog id="dSched" style="width:min(420px,92vw)">
@@ -1053,6 +1106,8 @@ function play(it) {
   $('audioBtn').hidden = !FF.available;
   $('audioBtn').classList.remove('pulse');
   status('▶ ' + title(it));
+  if (castWanted()) { castPlay(it, startAt); return; }   // une TV est connectée : on y envoie la vidéo
+  if (castCurrent && !castLocalOnce) { post('/api/cast/cmd', { action: 'stop' }); castCurrent = null; updateCastUi(); }
   if (window.AndroidPlayer) {   // Android : lecteur vidéo natif (son Dolby, pistes audio, plein écran)
     if (live && AndroidPlayer.setChannels) {   // pour zapper depuis le lecteur natif
       const ch = zapList();
@@ -1635,6 +1690,90 @@ function renderRecView() {
 }
 setInterval(async () => { await loadSchedules(); renderRecBadge(); renderRecView(); }, 15000);
 
+// ================= Diffuser vers une TV =================
+let cast = { on: false, connected: false }, castCurrent = null, castLocalOnce = false, castVolume = 1, castSaveT = 0;
+async function castStatus() {
+  try { const r = await fetch('/api/cast/status'); if (r.ok) { cast = await r.json(); updateCastUi(); } } catch {}
+}
+function updateCastUi() {
+  const b = $('castBtn');
+  b.classList.toggle('on', !!cast.on); b.classList.toggle('tv', !!cast.connected);
+  b.title = !cast.on ? 'Diffuser vers une TV' : cast.connected ? 'TV connectée' : 'Diffusion active : en attente de la TV';
+  $('castOff').hidden = !!cast.on; $('castOn').hidden = !cast.on;
+  if (cast.on) {
+    $('castAddr').innerHTML = (cast.addresses || []).length ? cast.addresses.map(a => `<div class="castaddr">http://${esc(a)}</div>`).join('')
+      : '<div class="castaddr" style="color:var(--live)">Aucun réseau Wi-Fi détecté</div>';
+    $('castCode').textContent = cast.code || '';
+    $('castConn').innerHTML = cast.connected ? '<span style="color:var(--ok)">● TV connectée</span>' : '<span style="color:var(--mut)">○ En attente de la TV…</span>';
+    $('castAuto').checked = cfg.castAuto !== false;
+  }
+  // télécommande
+  const playing = !!(cast.connected && castCurrent);
+  document.body.classList.toggle('casting', playing);
+  $('castPanel').classList.toggle('on', playing);
+  if (playing) {
+    const r = cast.report || {};
+    $('castTitle').textContent = castCurrent.title;
+    const st = { playing: '▶ Lecture', paused: '⏸ Pause', loading: 'Chargement…', error: '⚠ La TV ne peut pas lire ce flux', idle: 'En attente' }[r.state] || 'Envoi à la TV…';
+    const vod = !castCurrent.live && r.dur > 0;
+    $('castState').textContent = st + (castCurrent.live ? ' · ● En direct' : vod ? ` · ${hms(r.pos || 0)} / ${hms(r.dur)}` : '');
+    const sk = $('castSeek'); sk.hidden = !vod;
+    if (vod && !castSeeking) { sk.max = Math.floor(r.dur); sk.value = Math.floor(r.pos || 0); }
+    // reprise de lecture depuis la position de la TV
+    if (!castCurrent.live && r.pos > 5 && r.dur > 0 && Date.now() - castSaveT > 10000) {
+      castSaveT = Date.now(); saveResumeEntry(castCurrent.url, r.pos, r.dur, castCurrent.title);
+    }
+  }
+  if (cast.on && !cast.connected && castCurrent && $('castPanel').classList.contains('on') === false) {}
+}
+setInterval(() => { if (cast.on || castCurrent) castStatus(); }, 2000);
+function openCast() { castStatus(); updateCastUi(); $('dCast').showModal(); }
+async function castStart() {
+  const r = await post('/api/cast/start', {});
+  if (!r.ok) { status(await r.text()); return; }
+  cast = await r.json(); cfg.castOn = true; saveCfg(); updateCastUi();
+}
+async function castStopAll() {
+  await post('/api/cast/cmd', { action: 'stop' });
+  const r = await post('/api/cast/stop', {}); cast = await r.json(); castCurrent = null; cfg.castOn = false; saveCfg(); updateCastUi();
+}
+async function castNewCode() { const r = await post('/api/cast/newcode', {}); cast = await r.json(); updateCastUi(); }
+$('castAuto').onchange = () => { cfg.castAuto = $('castAuto').checked; saveCfg(); };
+function castWanted() { return cast.on && cast.connected && cfg.castAuto !== false && !castLocalOnce; }
+async function castPlay(it, startAt, transcode) {
+  const live = it.type === 'live';
+  const dur = (resumeMap[resumeKey(it)] || {}).dur || (it._info && it._info.duration) || 0;
+  castCurrent = { url: it.url, title: title(it), live, it, transcode: !!transcode };
+  await post('/api/cast/play', { url: it.url, title: title(it), live, kind: kind(it.url), startAt: startAt || 0, duration: dur, transcode: !!transcode, audio: 0 });
+  stop();
+  status('📺 Sur la TV : ' + title(it));
+  await castStatus();
+}
+async function castCmd(action, value) {
+  await post('/api/cast/cmd', { action, value });
+  if (action === 'stop') { castCurrent = null; status('Diffusion arrêtée.'); }
+  castStatus();
+}
+function castVol(d) { castVolume = Math.max(0, Math.min(1, castVolume + d)); castCmd('volume', castVolume); }
+let castSeeking = false;
+$('castSeek').oninput = () => { castSeeking = true; };
+$('castSeek').onchange = () => { castSeeking = false; castCmd('seek', +$('castSeek').value); };
+function castConvert() {
+  if (!castCurrent) return;
+  if (!FF.installed) return openFF();
+  const pos = (cast.report || {}).pos || 0;
+  castPlay(castCurrent.it, castCurrent.live ? 0 : pos, !castCurrent.transcode);
+}
+function castHere() {
+  if (!castCurrent) return;
+  const it = castCurrent.it, pos = (cast.report || {}).pos || 0;
+  if (it.type !== 'live' && pos > 5) saveResumeEntry(it.url, pos, (cast.report || {}).dur || 0, title(it));
+  post('/api/cast/cmd', { action: 'stop' });
+  castCurrent = null; document.body.classList.remove('casting'); $('castPanel').classList.remove('on');
+  castLocalOnce = true;
+  setTimeout(() => { play(it); castLocalOnce = false; }, 400);
+}
+
 // ================= Télécommande (Android TV) =================
 // Les flèches déplacent le focus vers l'élément le plus proche dans la direction choisie.
 const FOCUSABLE = 'button:not([disabled]), a[href], input:not([type=hidden]):not([type=file]), select, textarea, [tabindex="0"]';
@@ -1703,6 +1842,7 @@ fetch('/api/ping', { method: 'POST' });
   favs = new Set(cfg.favs || []);
   try { const info = await (await fetch('/api/info')).json(); $('aboutVer').textContent = 'Version ' + (info.version || '?'); } catch {}
   await loadResume(); await loadSchedules(); renderRecBadge();
+  if (cfg.castOn) castStart(); else castStatus();
   updateAcctCard();
   showView('home');
   if (window.AndroidPlayer) setTimeout(() => { const f = document.querySelector('#side .nav'); if (f && document.activeElement === document.body) f.focus(); }, 300);

@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TVoilà — TV</title>
+<link rel="icon" href="logo-mark.svg">
+<script src="hls.min.js"></script>
+<script src="mpegts.js"></script>
+<style>
+  @font-face { font-family:Inter; font-weight:400; src:url(fonts/inter-latin-400-normal.woff2) format('woff2'); }
+  @font-face { font-family:'Space Grotesk'; font-weight:700; src:url(fonts/space-grotesk-latin-700-normal.woff2) format('woff2'); }
+  html, body { margin:0; height:100%; background:#0B0E14; color:#E8ECF3; font-family:Inter, Arial, sans-serif; overflow:hidden; cursor:none; }
+  .screen { position:fixed; top:0; left:0; right:0; bottom:0; display:-webkit-flex; display:flex; -webkit-flex-direction:column; flex-direction:column; -webkit-align-items:center; align-items:center; -webkit-justify-content:center; justify-content:center; text-align:center; }
+  .logo { width:120px; height:120px; margin-bottom:18px; }
+  h1 { font-family:'Space Grotesk', Arial, sans-serif; font-size:64px; margin:0 0 10px; letter-spacing:-1px; }
+  h1 b { color:#4F9DFF; }
+  p { color:#8D98AB; font-size:26px; line-height:1.5; margin:8px 40px; }
+  .digits { display:-webkit-flex; display:flex; margin:26px 0 10px; }
+  .digits span { width:70px; height:90px; margin:0 8px; border-radius:14px; background:#141924; border:2px solid #2C3647; font-size:52px; line-height:90px; font-family:'Space Grotesk', Arial, sans-serif; }
+  .digits span.on { border-color:#4F9DFF; }
+  .pad { display:-webkit-flex; display:flex; -webkit-flex-wrap:wrap; flex-wrap:wrap; width:330px; -webkit-justify-content:center; justify-content:center; margin-top:14px; }
+  .pad button { width:94px; height:64px; margin:6px; border-radius:12px; border:2px solid #2C3647; background:#141924; color:#E8ECF3; font-size:30px; }
+  .pad button:focus { outline:none; border-color:#4F9DFF; background:#1A2B45; }
+  .err { color:#FF8C95; font-size:24px; min-height:34px; }
+  .ok { color:#3DD68C; }
+  video { position:fixed; top:0; left:0; width:100%; height:100%; background:#000; object-fit:contain; }
+  #osd { position:fixed; left:0; right:0; top:0; padding:34px 48px 60px; background:linear-gradient(rgba(0,0,0,.75), rgba(0,0,0,0)); font-size:34px; font-family:'Space Grotesk', Arial, sans-serif; transition:opacity .4s; }
+  #osd small { display:block; font-family:Inter, Arial, sans-serif; font-size:22px; color:#C9D2DE; margin-top:6px; }
+  #bar { position:fixed; left:48px; right:48px; bottom:40px; height:8px; background:rgba(255,255,255,.25); border-radius:4px; overflow:hidden; transition:opacity .4s; }
+  #bar i { display:block; height:100%; width:0; background:#4F9DFF; }
+  .hide { opacity:0; }
+  .spin { width:64px; height:64px; border:6px solid #4F9DFF; border-right-color:transparent; border-radius:50%; -webkit-animation:sp .8s linear infinite; animation:sp .8s linear infinite; margin:20px auto; }
+  @-webkit-keyframes sp { to { -webkit-transform:rotate(360deg); } } @keyframes sp { to { transform:rotate(360deg); } }
+</style>
+</head>
+<body>
+<div class="screen" id="sCode">
+  <img class="logo" src="logo-mark.svg" alt="">
+  <h1><b>TV</b>oilà</h1>
+  <p>Saisis le code affiché dans TVoilà, sur ton PC ou ton téléphone<br>(touches chiffres de la télécommande, ou le pavé ci-dessous)</p>
+  <div class="digits" id="digits"></div>
+  <div class="err" id="codeErr"></div>
+  <div class="pad" id="pad"></div>
+</div>
+<div class="screen" id="sWait" style="display:none">
+  <img class="logo" src="logo-mark.svg" alt="">
+  <h1><b>TV</b>oilà</h1>
+  <p class="ok" style="font-size:30px">● Connecté</p>
+  <p>Choisis une chaîne, un film ou un épisode dans TVoilà<br>sur ton PC ou ton téléphone : la vidéo s'affiche ici.</p>
+  <p id="waitErr" class="err"></p>
+</div>
+<video id="v" style="display:none" autoplay playsinline></video>
+<div id="osd" class="hide"></div>
+<div id="bar" class="hide"><i id="barI"></i></div>
+<div class="screen" id="sLoad" style="display:none;background:transparent"><div class="spin"></div></div>
+
+<script>
+var $ = function (id) { return document.getElementById(id); };
+var video = $('v');
+var code = '';
+try { code = localStorage.getItem('tvoila-code') || ''; } catch (e) {}
+var m = /[?&]k=(\d{6})/.exec(location.search); if (m) code = m[1];
+var typed = '', lastSeq = -1, lastCtl = -1, cur = null, hls = null, ts = null, offset = 0, osdTimer = 0, connected = false;
+
+// ---------------- saisie du code ----------------
+function drawDigits() {
+  var h = '';
+  for (var i = 0; i < 6; i++) h += '<span class="' + (i === typed.length ? 'on' : '') + '">' + (typed[i] || '') + '</span>';
+  $('digits').innerHTML = h;
+}
+(function buildPad() {
+  var keys = ['1','2','3','4','5','6','7','8','9','⌫','0','OK'], h = '';
+  for (var i = 0; i < keys.length; i++) h += '<button data-k="' + keys[i] + '">' + keys[i] + '</button>';
+  $('pad').innerHTML = h;
+  $('pad').onclick = function (e) { var k = e.target.getAttribute('data-k'); if (k) press(k); };
+})();
+function press(k) {
+  if (k === '⌫') typed = typed.slice(0, -1);
+  else if (k === 'OK') { if (typed.length === 6) tryCode(typed); }
+  else if (typed.length < 6) { typed += k; if (typed.length === 6) tryCode(typed); }
+  drawDigits();
+}
+function tryCode(c) { code = c; $('codeErr').textContent = 'Connexion…'; poll(); }
+function showCode(msg) {
+  stopVideo(); connected = false;
+  $('sCode').style.display = ''; $('sWait').style.display = 'none';
+  typed = ''; drawDigits(); $('codeErr').textContent = msg || '';
+  var b = document.querySelector('#pad button'); if (b) b.focus();
+}
+
+// ---------------- échanges avec TVoilà ----------------
+function req(method, path, body, cb) {
+  var x = new XMLHttpRequest();
+  x.open(method, path + (path.indexOf('?') < 0 ? '?' : '&') + 'k=' + code);
+  x.timeout = 5000;
+  x.onload = function () { cb && cb(x.status, x.responseText); };
+  x.onerror = x.ontimeout = function () { cb && cb(0, ''); };
+  if (body) { x.setRequestHeader('Content-Type', 'application/json'); x.send(JSON.stringify(body)); } else x.send();
+}
+function poll() {
+  if (!code) { showCode(''); return; }
+  req('GET', '/tv/state', null, function (st, txt) {
+    if (st === 403 || st === 429) { try { localStorage.removeItem('tvoila-code'); } catch (e) {} code = ''; showCode(st === 429 ? 'Trop d\'essais, attends une minute.' : 'Code incorrect, réessaie.'); return; }
+    if (st !== 200) { if (connected) $('waitErr').textContent = 'TVoilà ne répond plus (PC ou téléphone éteint ?)'; setTimeout(poll, 2000); return; }
+    $('waitErr').textContent = '';
+    if (!connected) {
+      connected = true;
+      try { localStorage.setItem('tvoila-code', code); } catch (e) {}
+      $('sCode').style.display = 'none';
+      if (!cur) $('sWait').style.display = '';
+    }
+    var s = JSON.parse(txt);
+    if (s.seq !== lastSeq) { lastSeq = s.seq; if (s.play) start(s.play); else stopVideo(); }
+    if (lastCtl < 0) lastCtl = s.ctlSeq;   // à la connexion : on ignore les anciennes commandes
+    else if (s.ctl && s.ctlSeq !== lastCtl) { lastCtl = s.ctlSeq; control(s.ctl); }
+    setTimeout(poll, 700);
+  });
+}
+setInterval(function () {
+  if (!connected) return;
+  var pos = position(), dur = cur ? (cur.duration || (isFinite(video.duration) ? video.duration : 0)) : 0;
+  req('POST', '/tv/report', { title: cur ? cur.title : '', pos: pos, dur: dur, paused: video.paused,
+    state: !cur ? 'idle' : video.error ? 'error' : video.readyState < 3 ? 'loading' : video.paused ? 'paused' : 'playing', seq: lastSeq });
+}, 2000);
+
+// ---------------- lecture ----------------
+function stopVideo() {
+  if (hls) { hls.destroy(); hls = null; }
+  if (ts) { ts.destroy(); ts = null; }
+  video.removeAttribute('src'); try { video.load(); } catch (e) {}
+  video.style.display = 'none'; $('sLoad').style.display = 'none';
+  $('osd').className = 'hide'; $('bar').className = 'hide';
+  cur = null;
+  if (connected) $('sWait').style.display = '';
+}
+function position() { return cur ? (cur.transcode ? offset : 0) + (video.currentTime || 0) : 0; }
+function srcFor(p, ss) {
+  if (p.transcode) return '/tv/transcode?k=' + code + '&u=' + encodeURIComponent(p.url) + '&a=' + (p.audio || 0) + (ss > 0 ? '&ss=' + ss.toFixed(1) : '');
+  return '/tv/proxy?k=' + code + '&u=' + encodeURIComponent(p.url);
+}
+function start(p, ss) {
+  if (hls) { hls.destroy(); hls = null; }
+  if (ts) { ts.destroy(); ts = null; }
+  cur = p; ss = ss === undefined ? (p.startAt || 0) : ss;
+  $('sWait').style.display = 'none'; $('sLoad').style.display = '';
+  video.style.display = '';
+  var kind = p.transcode ? 'ts' : p.kind, url = srcFor(p, p.transcode ? ss : 0);
+  offset = p.transcode ? ss : 0;
+  var live = !!p.live;
+  if (kind === 'ts' && window.mpegts && mpegts.isSupported()) {
+    ts = mpegts.createPlayer({ type: 'mpegts', isLive: live || !!p.transcode, url: location.origin + url }, { enableStashBuffer: true, liveBufferLatencyChasing: live });
+    ts.attachMediaElement(video); ts.load(); var pr = ts.play(); if (pr && pr.catch) pr.catch(function () {});
+    ts.on(mpegts.Events.ERROR, function () { if (!p._retried) { p._retried = true; p.kind = 'hls'; start(p, ss); } else osd('Lecture impossible', p.title); });
+  } else if ((kind === 'hls' || kind === 'ts') && window.Hls && Hls.isSupported()) {
+    hls = new Hls(); hls.loadSource(url); hls.attachMedia(video);
+    hls.on(Hls.Events.ERROR, function (e, d) { if (d.fatal) osd('Lecture impossible', p.title + ' (' + d.details + ')'); });
+  } else {
+    video.src = url;   // lecteur intégré de la TV (souvent HLS et MP4)
+    if (ss > 0) video.onloadedmetadata = function () { video.currentTime = ss; video.onloadedmetadata = null; };
+  }
+  var pp = video.play(); if (pp && pp.catch) pp.catch(function () {});
+  osd(p.title, live ? '● En direct' : (ss > 30 ? 'Reprise à ' + hms(ss) : ''));
+}
+video.addEventListener('playing', function () { $('sLoad').style.display = 'none'; });
+video.addEventListener('waiting', function () { if (cur) $('sLoad').style.display = ''; });
+video.addEventListener('error', function () { if (cur) osd('Lecture impossible', 'Format non pris en charge par cette TV. Essaie « Son converti » dans TVoilà.'); });
+
+function hms(t) { t = Math.max(0, Math.floor(t)); var h = Math.floor(t / 3600), mm = Math.floor(t % 3600 / 60), s = t % 60;
+  return (h ? h + ':' + (mm < 10 ? '0' : '') + mm : mm) + ':' + (s < 10 ? '0' : '') + s; }
+function osd(title, sub) {
+  $('osd').innerHTML = (title || '') + (sub ? '<small>' + sub + '</small>' : '');
+  $('osd').className = ''; showBar();
+  clearTimeout(osdTimer); osdTimer = setTimeout(function () { $('osd').className = 'hide'; $('bar').className = 'hide'; }, 4500);
+}
+function showBar() {
+  var dur = cur ? (cur.duration || (isFinite(video.duration) ? video.duration : 0)) : 0;
+  if (!cur || cur.live || !dur) { $('bar').className = 'hide'; return; }
+  $('barI').style.width = Math.min(100, 100 * position() / dur) + '%'; $('bar').className = '';
+}
+function seekTo(t) {
+  if (!cur || cur.live) return;
+  t = Math.max(0, t);
+  if (cur.transcode) start(cur, t); else video.currentTime = t;
+  osd(cur.title, hms(t));
+}
+function control(c) {
+  if (!cur && c.action !== 'stop') return;
+  switch (c.action) {
+    case 'pause': video.pause(); osd(cur.title, '⏸ Pause'); break;
+    case 'resume': video.play(); osd(cur.title, '▶ Lecture'); break;
+    case 'toggle': if (video.paused) { video.play(); osd(cur.title, '▶ Lecture'); } else { video.pause(); osd(cur.title, '⏸ Pause'); } break;
+    case 'seek': seekTo(+c.value); break;
+    case 'rel': seekTo(position() + (+c.value)); break;
+    case 'volume': video.volume = Math.max(0, Math.min(1, +c.value)); osd(cur.title, '🔊 ' + Math.round(video.volume * 100) + ' %'); break;
+    case 'stop': stopVideo(); break;
+  }
+}
+
+// Télécommande de la TV : OK = pause, gauche/droite = reculer/avancer, chiffres = code
+document.addEventListener('keydown', function (e) {
+  var k = e.keyCode;
+  if ($('sCode').style.display !== 'none') {
+    if (k >= 48 && k <= 57) { press(String(k - 48)); e.preventDefault(); }
+    else if (k >= 96 && k <= 105) { press(String(k - 96)); e.preventDefault(); }
+    else if (k === 8) { press('⌫'); e.preventDefault(); }
+    else if (k === 37 || k === 39 || k === 38 || k === 40) { moveFocus(k); e.preventDefault(); }
+    return;
+  }
+  if (!cur) return;
+  if (k === 13 || k === 415 || k === 19 || k === 10252) { control({ action: 'toggle' }); e.preventDefault(); }
+  else if (k === 37 || k === 412) { control({ action: 'rel', value: -10 }); e.preventDefault(); }
+  else if (k === 39 || k === 417) { control({ action: 'rel', value: 30 }); e.preventDefault(); }
+  else if (k === 38 || k === 40) { osd(cur.title, cur.live ? '● En direct' : hms(position())); e.preventDefault(); }
+});
+function moveFocus(k) {
+  var bs = document.querySelectorAll('#pad button'), i = Array.prototype.indexOf.call(bs, document.activeElement);
+  if (i < 0) i = 0; else if (k === 37) i = Math.max(0, i - 1); else if (k === 39) i = Math.min(bs.length - 1, i + 1);
+  else if (k === 38) i = Math.max(0, i - 3); else if (k === 40) i = Math.min(bs.length - 1, i + 3);
+  bs[i].focus();
+}
+
+drawDigits();
+if (code) poll(); else showCode('');
+</script>
+</body>
+</html>
