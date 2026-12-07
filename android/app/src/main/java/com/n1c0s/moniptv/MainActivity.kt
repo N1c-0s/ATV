@@ -11,6 +11,7 @@ import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebView
@@ -20,6 +21,7 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -64,9 +66,20 @@ class MainActivity : ComponentActivity() {
                     !request.url.toString().startsWith(app.server.address)
             }
             webChromeClient = Chrome()
+            // Les vidéos s'ouvrent dans le lecteur natif d'Android.
+            addJavascriptInterface(Bridge(), "AndroidPlayer")
         }
         root.addView(web, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         setContentView(root)
+
+        // Android 15 affiche l'application « bord à bord » : on laisse la place aux barres système.
+        ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            if (fullView == null) v.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, ime.bottom))
+            else v.setPadding(0, 0, 0, 0)
+            insets
+        }
 
         web.loadUrl(app.server.address)
         web.requestFocus()
@@ -87,6 +100,14 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT < 29 &&
             checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), 2)
+        }
+    }
+
+    /** Appelé par l'interface web : ouvre une vidéo dans le lecteur natif. */
+    private inner class Bridge {
+        @JavascriptInterface
+        fun play(url: String, title: String, live: Boolean, hls: Boolean) {
+            runOnUiThread { PlayerActivity.start(this@MainActivity, url, title, live, hls) }
         }
     }
 

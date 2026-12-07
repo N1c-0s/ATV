@@ -82,6 +82,9 @@
   .acct { background:#0d1014; border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin-top:10px; display:grid; grid-template-columns:auto 1fr; gap:4px 14px; }
   .acct span:nth-child(odd) { color:var(--mut); }
   .empty { padding:30px 16px; color:var(--mut); text-align:center; }
+  /* Android : les vidéos s'ouvrent dans le lecteur natif, la liste prend toute la place */
+  body.android #stage { display:none; }
+  body.android section { flex:none; }
   /* Petits écrans (téléphone, future version Android) */
   @media (max-width: 760px) {
     header { padding:8px; gap:6px; } header b { font-size:15px; margin-right:auto; } header .sp, header .lbl { display:none; }
@@ -664,6 +667,11 @@ function play(it) {
   $('audioBtn').hidden = !FF.available;
   $('audioBtn').classList.remove('pulse');
   status('▶ ' + title(it));
+  if (window.AndroidPlayer) {   // Android : lecteur vidéo natif (son Dolby, pistes audio, plein écran)
+    AndroidPlayer.play(it.url, title(it), live, kind(it.url) === 'hls');
+    $('audioBtn').hidden = true;
+    return;
+  }
   if (!live && FF.installed) return probeThenPlay(it, token);
   playNative(it);
   if (!live && FF.available && !FF.installed) {
@@ -888,6 +896,7 @@ setInterval(refreshRecs, 1500);
 window.addEventListener('beforeunload', e => { if (anyRunning) { e.preventDefault(); e.returnValue = ''; } });
 
 // ================= Démarrage =================
+if (window.AndroidPlayer) document.body.classList.add('android');
 setInterval(() => fetch('/api/ping', { method: 'POST' }).catch(() => {}), 20000);
 fetch('/api/ping', { method: 'POST' });
 (async () => {
