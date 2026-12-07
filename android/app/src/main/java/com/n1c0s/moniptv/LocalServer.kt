@@ -1,0 +1,166 @@
+package com.n1c0s.moniptv
+
+import android.content.Context
+import fi.iki.elonen.NanoHTTPD
+import org.json.JSONObject
+import java.io.BufferedInputStream
+import java.io.ByteArrayInputStream
+import java.io.IOException
+import java.io.InputStream
+
+/**
+ * Petit serveur local (127.0.0.1) qui reproduit exactement l'API du moteur Windows (main.go) :
+ * l'interface web partagée fonctionne donc sans aucune modification.
+ */
+class LocalServer(private val ctx: Context, private val recorder: Recorder) : NanoHTTPD("127.0.0.1", 0) {
+
+    var onOpenFolder: (() -> Unit)? = null
+    private val prefs = ctx.getSharedPreferences("config", Context.MODE_PRIVATE)
+
+    init {
+        Net.userAgent = config().optString("userAgent").ifEmpty { Net.DEFAULT_UA }
+    }
+
+    val address get() = "http://127.0.0.1:$listeningPort/"
+
+    // ---------------------------------------------------------- outils
+
+    private class Code(private val code: Int) : Response.IStatus {
+        override fun getRequestStatus() = code
+        override fun getDescription() = "$code Statut"
+    }
+
+    private fun status(code: Int): Response.IStatus = Response.Status.lookup(code) ?: Code(code)
+
+    private fun text(code: Int, msg: String, mime: String = "text/plain; charset=utf-8"): Response =
+        newFixedLengthResponse(status(code), mime, msg)
+
+    private fun json(o: Any): Response = text(200, o.toString(), "application/json")
+
+    private fun body(s: IHTTPSession): String {
+        val len = s.headers["content-length"]?.toIntOrNull() ?: 0
+        if (len <= 0) return ""
+        val buf = ByteArray(minOf(len, 1 shl 20))
+        var read = 0
+        while (read < buf.size) {
+            val r = s.inputStream.read(buf, read, buf.size - read)
+            if (r < 0) break
+            read += r
+        }
+        return String(buf, 0, read, Charsets.UTF_8)
+    }
+
+    private fun bodyJson(s: IHTTPSession): JSONObject = try { JSONObject(body(s)) } catch (_: Exception) { JSONObject() }
+
+    // Le JSON envoyé par l'interface utilise des clés « URL », « Name », « ID » (comme en Go, insensible à la casse).
+    private fun JSONObject.anyCase(key: String): String {
+        val k = keys().asSequence().firstOrNull { it.equals(key, ignoreCase = true) } ?: return ""
+        return optString(k)
+    }
+
+    private fun config(): JSONObject = try {
+        JSONObject(prefs.getString("json", null) ?: "{}")
+    } catch (_: Exception) { JSONObject() }
+
+    // ---------------------------------------------------------- routage
+
+    override fun serve(s: IHTTPSession): Response {
+        // Protection : seules les requêtes venant de notre propre fenêtre sont acceptées.
+        val host = "127.0.0.1:$listeningPort"
+        if (s.headers["host"] != host) return text(403, "interdit")
+        val origin = s.headers["origin"]
+        if (origin != null && origin != "http://$host") return text(403, "interdit")
+
+        return try {
+            when (val path = s.uri) {
+                "/proxy" -> proxy(s)
+                "/api/ping", "/api/info" -> json(JSONObject().put("platform", "android"))
+                "/api/config" -> configApi(s)
+                "/api/playlist" -> playlist(s)
+                "/api/record/start" -> {
+                    val p = bodyJson(s)
+                    val url = p.anyCase("url")
+                    if (url.isEmpty()) text(400, "flux manquant") else json(recorder.start(p.anyCase("name"), url).toJson())
+                }
+                "/api/record/stop" -> { recorder.stop(bodyJson(s).anyCase("id").toLongOrNull() ?: -1); text(200, "") }
+                "/api/record/list" -> json(recorder.list())
+                "/api/openfolder" -> { onOpenFolder?.invoke(); text(200, "") }
+                else -> asset(if (path == "/") "/index.html" else path)
+            }
+        } catch (e: Exception) {
+            text(500, e.message ?: "erreur")
+        }
+    }
+
+    private fun asset(path: String): Response {
+        if (path.contains("..")) return text(404, "introuvable")
+        return try {
+            val input = ctx.assets.open("web$path")
+            val mime = when (path.substringAfterLast('.')) {
+                "html" -> "text/html; charset=utf-8"
+                "js" -> "application/javascript; charset=utf-8"
+                "css" -> "text/css; charset=utf-8"
+                "png" -> "image/png"
+                "svg" -> "image/svg+xml"
+                else -> "application/octet-stream"
+            }
+            newChunkedResponse(Response.Status.OK, mime, input)
+        } catch (_: IOException) {
+            text(404, "introuvable")
+        }
+    }
+
+    private fun configApi(s: IHTTPSession): Response {
+        if (s.method == Method.POST) {
+            val c = try { JSONObject(body(s)) } catch (_: Exception) { return text(400, "configuration invalide") }
+            if (c.optString("userAgent").isEmpty()) c.put("userAgent", Net.DEFAULT_UA)
+            prefs.edit().putString("json", c.toString()).apply()
+            Net.userAgent = c.optString("userAgent")
+            return json(c)
+        }
+        val c = config()
+        if (c.optString("userAgent").isEmpty()) c.put("userAgent", Net.DEFAULT_UA)
+        if (!c.has("favs")) c.put("favs", org.json.JSONArray())
+        return json(c)
+    }
+
+    private fun playlist(s: IHTTPSession): Response {
+        val url = bodyJson(s).anyCase("url")
+        if (url.isEmpty()) return text(400, "adresse manquante")
+        val resp = try { Net.get(url) } catch (e: Exception) { return text(502, Net.friendly(e)) }
+        if (resp.code >= 400) { resp.close(); return text(502, Net.friendlyStatus(resp.code)) }
+        val body = resp.body ?: return text(502, "réponse vide")
+        val r = newChunkedResponse(Response.Status.OK, "text/plain; charset=utf-8", body.byteStream())
+        if (body.contentLength() > 0) r.addHeader("X-Total", body.contentLength().toString())
+        r.setGzipEncoding(false)
+        return r
+    }
+
+    private fun proxy(s: IHTTPSession): Response {
+        val target = s.parameters["u"]?.firstOrNull() ?: ""
+        if (!target.startsWith("http://") && !target.startsWith("https://")) return text(400, "adresse invalide")
+        val resp = try { Net.get(target, s.headers["range"]) } catch (e: Exception) { return text(502, Net.friendly(e)) }
+        val body = resp.body ?: run { resp.close(); return text(502, "réponse vide") }
+        val input = BufferedInputStream(body.byteStream(), 64 * 1024)
+        val peek = Net.peek(input)
+        if (Net.looksLikeM3U8(target, resp.header("Content-Type"), peek)) {
+            val out = Net.rewriteM3U8(Net.readAll(input), resp.request.url.toString())
+            resp.close()
+            val r = newFixedLengthResponse(status(resp.code), "application/vnd.apple.mpegurl", out)
+            r.addHeader("Cache-Control", "no-cache")
+            r.setGzipEncoding(false)
+            return r
+        }
+        val mime = resp.header("Content-Type") ?: "application/octet-stream"
+        val len = body.contentLength()
+        val r: Response = if (len >= 0) newFixedLengthResponse(status(resp.code), mime, input, len)
+                          else newChunkedResponse(status(resp.code), mime, input)
+        resp.header("Content-Range")?.let { r.addHeader("Content-Range", it) }
+        resp.header("Accept-Ranges")?.let { r.addHeader("Accept-Ranges", it) }
+        r.setGzipEncoding(false)
+        return r
+    }
+
+    @Suppress("unused")
+    private fun empty(): InputStream = ByteArrayInputStream(ByteArray(0))
+}

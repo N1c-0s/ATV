@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MonIPTV</title>
+<script src="hls.min.js"></script>
+<script src="mpegts.js"></script>
+<style>
+  :root { --bg:#111418; --panel:#1a1f26; --line:#2a313b; --txt:#e6e9ee; --mut:#8b95a3; --acc:#4f9dff; --red:#e5484d; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px "Segoe UI", system-ui, sans-serif; background:var(--bg); color:var(--txt); height:100vh; display:flex; flex-direction:column; user-select:none; }
+  header { display:flex; gap:8px; align-items:center; padding:10px 14px; border-bottom:1px solid var(--line); background:var(--panel); }
+  header b { font-size:16px; margin-right:8px; }
+  header .sp { flex:1; }
+  input, select, button, textarea { font:inherit; color:var(--txt); background:#0d1014; border:1px solid var(--line); border-radius:6px; padding:7px 10px; }
+  button { cursor:pointer; background:var(--acc); border-color:var(--acc); color:#fff; }
+  button.sec { background:transparent; color:var(--txt); border-color:var(--line); }
+  button.rec { background:var(--red); border-color:var(--red); }
+  button:disabled { opacity:.4; cursor:default; }
+  main { flex:1; display:flex; min-height:0; }
+  aside { width:360px; border-right:1px solid var(--line); display:flex; flex-direction:column; min-height:0; }
+  .cats { display:flex; border-bottom:1px solid var(--line); }
+  .cats button { flex:1; border:0; border-radius:0; background:transparent; color:var(--mut); padding:11px 4px; border-bottom:2px solid transparent; }
+  .cats button.on { color:var(--txt); border-bottom-color:var(--acc); }
+  .cats small { display:block; font-size:11px; opacity:.7; }
+  .filters { padding:10px; display:flex; flex-direction:column; gap:8px; border-bottom:1px solid var(--line); }
+  #list { flex:1; overflow-y:auto; }
+  .ch { display:flex; align-items:center; gap:10px; padding:7px 10px; cursor:pointer; border-bottom:1px solid #1c2129; }
+  .ch:hover, .ch:focus, .back:focus { background:#1c222b; outline:none; }
+  .ch:focus { box-shadow:inset 3px 0 0 var(--acc); }
+  button:focus-visible, select:focus-visible, input:focus-visible { outline:2px solid var(--acc); outline-offset:1px; }
+  .ch.on { background:#1d3150; }
+  .ch img { width:34px; height:34px; object-fit:contain; background:#0d1014; border-radius:4px; flex:none; }
+  .ch .ph { width:34px; height:34px; flex:none; display:flex; align-items:center; justify-content:center; background:#0d1014; border-radius:4px; opacity:.5; }
+  .ch.poster .ph { width:42px; height:60px; }
+  .ch.poster img { width:42px; height:60px; object-fit:cover; }
+  .ch .n { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .ch .n small { display:block; color:var(--mut); }
+  .ch .f { color:#4a5260; font-size:18px; padding:0 4px; }
+  .ch .f.on { color:#ffc940; }
+  .ch .go { color:var(--mut); }
+  .back { display:flex; align-items:center; gap:8px; padding:10px; border-bottom:1px solid var(--line); background:#151a20; cursor:pointer; font-weight:600; }
+  .season { padding:8px 10px; background:#151a20; color:var(--mut); font-size:12px; text-transform:uppercase; letter-spacing:.05em; }
+  section { flex:1; display:flex; flex-direction:column; min-width:0; }
+  video { flex:1; width:100%; background:#000; min-height:0; }
+  .bar { display:flex; align-items:center; gap:8px; padding:8px 14px; border-top:1px solid var(--line); background:var(--panel); }
+  #status { flex:1; color:var(--mut); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #recs { max-height:160px; overflow-y:auto; border-top:1px solid var(--line); }
+  .r { display:flex; gap:10px; align-items:center; padding:6px 14px; border-bottom:1px solid #1c2129; }
+  .r .n { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .r .m { color:var(--mut); font-variant-numeric:tabular-nums; }
+  .dot { width:9px; height:9px; border-radius:50%; background:var(--red); animation:b 1s infinite; }
+  @keyframes b { 50% { opacity:.2; } }
+  dialog { background:var(--panel); color:var(--txt); border:1px solid var(--line); border-radius:10px; width:min(500px,92vw); }
+  dialog::backdrop { background:#0008; }
+  dialog label { display:block; margin:10px 0 4px; color:var(--mut); }
+  dialog input, dialog textarea { width:100%; user-select:text; }
+  .row { display:flex; gap:8px; justify-content:flex-end; margin-top:14px; }
+  .tabs { display:flex; gap:6px; }
+  #dProg { width:min(520px,92vw); padding:20px 22px; }
+  #dProg h3 { margin:0 0 4px; font-size:17px; }
+  #dProg .sub { color:var(--mut); margin-bottom:14px; }
+  .pbar { height:8px; background:#0d1014; border-radius:4px; overflow:hidden; margin-bottom:14px; }
+  .pbar div { height:100%; width:0; background:var(--acc); transition:width .3s; }
+  .pbar.err div { background:var(--red); } .pbar.ok div { background:#30a46c; }
+  .step { display:flex; gap:10px; padding:6px 0; align-items:flex-start; }
+  .step .ic { width:20px; text-align:center; flex:none; }
+  .step .lb { flex:1; } .step .dt { display:block; color:var(--mut); font-size:12.5px; margin-top:2px; user-select:text; }
+  .step.wait { opacity:.45; } .step.err .dt { color:#ff8a8d; }
+  .spin { display:inline-block; width:13px; height:13px; border:2px solid var(--acc); border-right-color:transparent; border-radius:50%; animation:sp .7s linear infinite; }
+  @keyframes sp { to { transform:rotate(360deg); } }
+  .acct { background:#0d1014; border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin-top:10px; display:grid; grid-template-columns:auto 1fr; gap:4px 14px; }
+  .acct span:nth-child(odd) { color:var(--mut); }
+  .empty { padding:30px 16px; color:var(--mut); text-align:center; }
+  /* Petits écrans (téléphone, future version Android) */
+  @media (max-width: 760px) {
+    header { padding:8px; gap:6px; } header b { font-size:15px; margin-right:auto; } header .sp, header .lbl { display:none; }
+    main { flex-direction:column-reverse; }
+    aside { width:100%; flex:1; border-right:0; }
+    section { flex:none; }
+    video { flex:none; aspect-ratio:16/9; height:auto; }
+    #recs { max-height:90px; }
+    .ch { padding:9px 10px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <b>📺 MonIPTV</b>
+  <button onclick="openLoad()">🔑<span class="lbl"> Charger une playlist</span></button>
+  <button class="sec" onclick="$('file').click()">📄<span class="lbl"> Ouvrir un fichier .m3u</span></button>
+  <input type="file" id="file" accept=".m3u,.m3u8,.txt" hidden>
+  <span class="sp"></span>
+  <button class="sec" onclick="openUrl()">🔗<span class="lbl"> Lire une adresse</span></button>
+  <button class="sec" onclick="fetch('/api/openfolder',{method:'POST'})">📁<span class="lbl"> Mes enregistrements</span></button>
+  <button class="sec" onclick="openSettings()">⚙</button>
+</header>
+
+<main>
+  <aside>
+    <div class="cats">
+      <button data-cat="live" class="on">📡 TV en direct<small id="nLive">0</small></button>
+      <button data-cat="movie">🎬 Films<small id="nMovie">0</small></button>
+      <button data-cat="series">🎞 Séries<small id="nSeries">0</small></button>
+    </div>
+    <div class="filters">
+      <input id="q" placeholder="Rechercher…">
+      <div style="display:flex;gap:8px"><select id="grp" style="flex:1;min-width:0"></select><select id="sort" title="Trier par" style="width:150px"></select></div>
+    </div>
+    <div id="list"><div class="empty">Charge une playlist pour commencer.</div></div>
+  </aside>
+  <section>
+    <video id="v" controls autoplay></video>
+    <div class="bar">
+      <span id="status">Prêt.</span>
+      <button id="recBtn" class="rec" disabled onclick="record()">⏺ Enregistrer</button>
+    </div>
+    <div id="recs"></div>
+  </section>
+</main>
+
+<dialog id="dLoad">
+  <div class="tabs">
+    <button id="tXt" onclick="tab('xt')">Xtream Codes</button>
+    <button id="tM3u" class="sec" onclick="tab('m3u')">Lien M3U</button>
+  </div>
+  <div id="pXt">
+    <label>Serveur (avec le port)</label>
+    <input id="xtSrv" placeholder="http://serveur.com:8080">
+    <label>Nom d'utilisateur</label>
+    <input id="xtUser">
+    <label>Mot de passe</label>
+    <input id="xtPass" type="password">
+  </div>
+  <div id="pM3u" hidden>
+    <label>Adresse de la playlist</label>
+    <input id="m3uUrl" placeholder="http://exemple.com/playlist.m3u">
+  </div>
+  <label><input type="checkbox" id="remember" style="width:auto" checked> Recharger automatiquement au démarrage</label>
+  <div class="row">
+    <button class="sec" onclick="dLoad.close()">Annuler</button>
+    <button onclick="loadFromDialog()">Charger</button>
+  </div>
+</dialog>
+
+<dialog id="dProg">
+  <h3 id="pTitle">Chargement</h3>
+  <div class="sub" id="pSub"></div>
+  <div class="pbar" id="pBar"><div></div></div>
+  <div id="pSteps"></div>
+  <div id="pAcct"></div>
+  <div class="row" id="pBtns"></div>
+</dialog>
+
+<dialog id="dUrl">
+  <label>Adresse d'un flux (m3u8, ts, mp4…)</label>
+  <input id="oneUrl" placeholder="http://…">
+  <div class="row">
+    <button class="sec" onclick="dUrl.close()">Annuler</button>
+    <button onclick="dUrl.close(); play({type:'live', name:'Flux', url:$('oneUrl').value.trim()})">Lire</button>
+  </div>
+</dialog>
+
+<dialog id="dSet">
+  <label>User-Agent envoyé aux serveurs (à changer seulement si ton fournisseur le demande)</label>
+  <textarea id="ua" rows="3"></textarea>
+  <div class="row">
+    <button class="sec" onclick="dSet.close()">Annuler</button>
+    <button onclick="cfg.userAgent=$('ua').value.trim(); saveCfg(); dSet.close()">Enregistrer</button>
+  </div>
+</dialog>
+
+<script>
+const $ = id => document.getElementById(id);
+const video = $('v');
+let cfg = { favs: [], last: null, userAgent: '' };
+let favs = new Set(), mode = 'xt', hls = null, ts = null, current = null;
+let data = { live: [], movie: [], series: [] };   // les 3 catégories
+let cat = 'live', openSeries = null, xt = null;    // xt = identifiants Xtream actifs
+const ALL = 'Toutes les catégories', FAV = '⭐ Favoris';
+const status = t => $('status').textContent = t;
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+const post = (u, body) => fetch(u, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
+const saveCfg = () => { cfg.favs = [...favs]; post('/api/config', cfg); };
+const proxied = u => '/proxy?u=' + encodeURIComponent(u);
+const favKey = it => it.type === 'series' ? 'series:' + (it.seriesId || it.name) : it.url;
+
+// ================= Fenêtre de progression =================
+$('dProg').addEventListener('cancel', e => { if ($('pCancel')) e.preventDefault(); });
+const Prog = {
+  steps: [], abort: null,
+  open(title, sub, steps) {
+    this.abort = new AbortController();
+    this.steps = steps.map(([id, label]) => ({ id, label, state: 'wait', detail: '', frac: 0 }));
+    $('pTitle').textContent = title; $('pSub').textContent = sub || '';
+    $('pAcct').innerHTML = ''; $('pBar').className = 'pbar';
+    $('pBtns').innerHTML = '<button class="sec" id="pCancel">Annuler</button>';
+    $('pCancel').onclick = () => { this.abort.abort(); };
+    this.draw();
+    if (!$('dProg').open) $('dProg').showModal();
+    return this.abort.signal;
+  },
+  get(id) { return this.steps.find(s => s.id === id); },
+  set(id, state, detail, frac) {
+    const s = this.get(id); if (!s) return;
+    s.state = state; if (detail !== undefined) s.detail = detail;
+    s.frac = state === 'ok' ? 1 : (frac ?? s.frac);
+    this.draw();
+  },
+  draw() {
+    const icon = { wait: '○', run: '<span class="spin"></span>', ok: '✔', err: '✖', skip: '–' };
+    $('pSteps').innerHTML = this.steps.map(s => `<div class="step ${s.state}"><span class="ic">${icon[s.state]}</span>
+      <span class="lb">${esc(s.label)}${s.detail ? `<span class="dt">${esc(s.detail)}</span>` : ''}</span></div>`).join('');
+    const done = this.steps.reduce((a, s) => a + (s.state === 'ok' || s.state === 'skip' ? 1 : s.state === 'run' ? s.frac * .9 : 0), 0);
+    $('pBar').firstElementChild.style.width = Math.round(100 * done / this.steps.length) + '%';
+  },
+  account(rows) {
+    $('pAcct').innerHTML = '<div class="acct">' + rows.map(([k, v]) => `<span>${esc(k)}</span><span>${esc(v)}</span>`).join('') + '</div>';
+  },
+  finish(sub) {
+    this.abort = null;
+    $('pBar').className = 'pbar ok'; $('pBar').firstElementChild.style.width = '100%';
+    $('pTitle').textContent = 'Terminé ✔'; $('pSub').textContent = sub;
+    $('pBtns').innerHTML = '<button id="pOk">Commencer</button>';
+    $('pOk').onclick = () => $('dProg').close();
+  },
+  fail(msg, retry) {
+    this.abort = null;
+    const run = this.steps.find(s => s.state === 'run');
+    if (run) { run.state = 'err'; run.detail = msg; }
+    this.steps.forEach(s => { if (s.state === 'wait') s.state = 'skip'; });
+    this.draw();
+    $('pBar').className = 'pbar err';
+    $('pTitle').textContent = 'Échec du chargement'; $('pSub').textContent = msg;
+    $('pBtns').innerHTML = '<button class="sec" id="pClose">Fermer</button><button id="pEdit">Modifier</button>' + (retry ? '<button id="pRetry">Réessayer</button>' : '');
+    $('pClose').onclick = () => $('dProg').close();
+    $('pEdit').onclick = () => { $('dProg').close(); openLoad(); };
+    if (retry) $('pRetry').onclick = retry;
+  }
+};
+
+const mb = n => n < 1e6 ? Math.max(1, Math.round(n / 1e3)) + ' Ko' : (n / 1e6).toFixed(n < 1e7 ? 1 : 0) + ' Mo';
+// Télécharge une adresse via l'application, en signalant la progression.
+async function fetchText(url, stepId) {
+  const r = await fetch('/api/playlist', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ url }), signal: Prog.abort?.signal });
+  if (!r.ok) throw new Error((await r.text()).trim());
+  const total = +r.headers.get('X-Total') || 0, reader = r.body.getReader(), parts = [];
+  let got = 0, last = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    parts.push(value); got += value.length;
+    if (stepId && (Date.now() - last > 150)) {
+      last = Date.now();
+      Prog.set(stepId, 'run', total ? `${mb(got)} sur ${mb(total)}` : `${mb(got)} reçus…`, total ? got / total : 0.5);
+    }
+  }
+  const buf = new Uint8Array(got); let o = 0;
+  for (const p of parts) { buf.set(p, o); o += p.length; }
+  return new TextDecoder().decode(buf);
+}
+async function fetchJSON(url, stepId) {
+  const t = await fetchText(url, stepId);
+  try { return JSON.parse(t); }
+  catch { throw new Error("réponse inattendue : ce n'est pas un serveur Xtream (vérifie l'adresse et le port)"); }
+}
+const tick = () => new Promise(r => setTimeout(r, 30));
+const fmtN = n => n.toLocaleString('fr');
+
+// ================= Xtream Codes (API du serveur) =================
+const withHttp = u => /^https?:\/\//i.test(u) ? u : 'http://' + u;
+
+async function loadXtream(l) {
+  const s = withHttp(l.srv.trim()).replace(/\/+$/, ''), u = l.user.trim(), p = l.pass;
+  Prog.open('Connexion Xtream Codes', s, [
+    ['conn', 'Connexion au serveur'], ['auth', 'Identification'],
+    ['live', 'Chaînes TV en direct'], ['movie', 'Films'], ['series', 'Séries'], ['sort', 'Classement par catégories']]);
+  const api = `${s}/player_api.php?username=${encodeURIComponent(u)}&password=${encodeURIComponent(p)}`;
+
+  Prog.set('conn', 'run', 'Contact de ' + s.replace(/^https?:\/\//, '') + '…');
+  const info = await fetchJSON(api);
+  Prog.set('conn', 'ok', 'Serveur joignable');
+
+  Prog.set('auth', 'run', 'Vérification de « ' + u + ' »…'); await tick();
+  const ui = info.user_info;
+  if (!ui || String(ui.auth) === '0') throw new Error("identifiant ou mot de passe incorrect");
+  const st = String(ui.status || 'Active');
+  const exp = ui.exp_date && +ui.exp_date ? new Date(+ui.exp_date * 1000) : null;
+  const acct = [['Utilisateur', ui.username || u],
+    ['Statut', { Active: 'Actif ✔', Expired: 'Expiré ✖', Banned: 'Banni ✖', Disabled: 'Désactivé ✖' }[st] || st],
+    ['Expiration', exp ? exp.toLocaleDateString('fr', { day: 'numeric', month: 'long', year: 'numeric' }) + (exp > new Date() ? ` (dans ${Math.ceil((exp - new Date()) / 864e5)} jours)` : '') : 'Illimitée']
+  ];
+  if (ui.max_connections) acct.push(['Connexions', `${ui.active_cons ?? 0} utilisée(s) sur ${ui.max_connections}`]);
+  if (String(ui.is_trial) === '1') acct.push(['Type', "Compte d'essai"]);
+  Prog.account(acct);
+  if (st !== 'Active') throw new Error('abonnement ' + (acct[1][1].replace(/ [✔✖]/, '').toLowerCase()));
+  Prog.set('auth', 'ok', 'Connecté en tant que ' + (ui.username || u));
+  xt = { s, u: encodeURIComponent(u), p: encodeURIComponent(p), api };
+
+  const get = (a, step) => fetchJSON(api + '&action=' + a, step).catch(e => { if (e.name === 'AbortError') throw e; return []; });
+  const arr = a => Array.isArray(a) ? a : [];
+  const names = a => Object.fromEntries(arr(a).map(c => [c.category_id, c.category_name]));
+  const part = async (step, catA, listA, label) => {
+    Prog.set(step, 'run', 'Téléchargement…');
+    const [c, l] = await Promise.all([get(catA), get(listA, step)]);
+    Prog.set(step, 'ok', `${fmtN(arr(l).length)} ${label} · ${fmtN(arr(c).length)} catégories`);
+    return [names(c), arr(l)];
+  };
+  const [[L, ls], [V, vs], [S, ss]] = await Promise.all([
+    part('live', 'get_live_categories', 'get_live_streams', 'chaînes'),
+    part('movie', 'get_vod_categories', 'get_vod_streams', 'films'),
+    part('series', 'get_series_categories', 'get_series', 'séries')]);
+
+  Prog.set('sort', 'run', 'Organisation…'); await tick();
+  data.live = ls.map((x, i) => ({ type: 'live', name: x.name, logo: x.stream_icon, group: L[x.category_id] || 'Autres',
+    url: `${s}/live/${xt.u}/${xt.p}/${x.stream_id}.ts`, order: i, added: +x.added || 0 }));
+  data.movie = vs.map((x, i) => ({ type: 'movie', name: x.name, logo: x.stream_icon, group: V[x.category_id] || 'Autres',
+    url: `${s}/movie/${xt.u}/${xt.p}/${x.stream_id}.${x.container_extension || 'mp4'}`,
+    order: i, added: +x.added || 0, year: yearOf(x), rating: +(x.rating_5based ? x.rating_5based * 2 : x.rating) || 0 }));
+  data.series = ss.map((x, i) => ({ type: 'series', name: x.name, logo: x.cover, group: S[x.category_id] || 'Autres',
+    seriesId: x.series_id, episodes: null,
+    order: i, added: +x.last_modified || 0, year: yearOf(x), rating: +(x.rating_5based ? x.rating_5based * 2 : x.rating) || 0 }));
+  Prog.set('sort', 'ok', 'Prêt');
+  loaded();
+}
+
+async function loadEpisodes(sr) {
+  if (sr.episodes) return;
+  const r = await fetchJSON(xt.api + '&action=get_series_info&series_id=' + sr.seriesId);
+  const eps = [];
+  for (const [season, list] of Object.entries(r.episodes || {}))
+    for (const e of list) eps.push({ type: 'episode', season: +season, num: +e.episode_num,
+      name: e.title || `Épisode ${e.episode_num}`, logo: e.info?.movie_image || sr.logo, show: sr.name,
+      url: `${xt.s}/series/${xt.u}/${xt.p}/${e.id}.${e.container_extension || 'mp4'}` });
+  sr.episodes = eps.sort((a, b) => a.season - b.season || a.num - b.num);
+}
+
+// ================= Playlist M3U (tri automatique) =================
+function parseM3U(text) {
+  const out = []; let info = null;
+  for (const raw of text.split(/\r?\n/)) {
+    const l = raw.trim();
+    if (l.startsWith('#EXTINF')) {
+      const attr = k => (l.match(new RegExp(k + '="([^"]*)"')) || [])[1] || '';
+      const comma = l.search(/,(?=[^"]*$)/);
+      info = { name: (comma >= 0 ? l.slice(comma + 1) : '').trim() || attr('tvg-name') || 'Sans nom',
+               logo: attr('tvg-logo'), group: attr('group-title') || 'Autres' };
+    } else if (l && !l.startsWith('#')) {
+      out.push(info ? { ...info, url: l } : { name: l.split('/').pop(), logo: '', group: 'Autres', url: l });
+      info = null;
+    }
+  }
+  return out;
+}
+
+const EP = /^(.*?)[\s._\-–|]*S(\d{1,2})[\s._]*E(\d{1,4})\b/i;
+function classify(c) {
+  const u = c.url.toLowerCase().split('?')[0], g = c.group.toLowerCase();
+  if (u.includes('/series/') || EP.test(c.name) || /s[ée]rie/.test(g)) return 'series';
+  if (u.includes('/movie/') || /\.(mp4|mkv|avi|mov|m4v)$/.test(u) || /(film|movie|vod|cin[ée]ma)/.test(g)) return 'movie';
+  return 'live';
+}
+
+async function setPlaylist(text) {
+  xt = null;
+  Prog.set('parse', 'run', 'Lecture des entrées…'); await tick();
+  const items = parseM3U(text);
+  if (!items.length) throw new Error("aucune chaîne trouvée : ce n'est pas une playlist M3U valide");
+  Prog.set('parse', 'ok', fmtN(items.length) + ' entrées trouvées');
+  Prog.set('sort', 'run', 'Séparation en chaînes, films et séries…'); await tick();
+  data = { live: [], movie: [], series: [] };
+  const shows = new Map();
+  for (const c of items) {
+    const t = classify(c);
+    if (t !== 'series') { data[t].push({ ...c, type: t, order: data[t].length, year: yearOf(c) }); continue; }
+    const m = c.name.match(EP);
+    const show = (m ? m[1] : c.name).trim() || c.name;
+    const key = c.group + '|' + show.toLowerCase();
+    if (!shows.has(key)) shows.set(key, { type: 'series', name: show, logo: c.logo, group: c.group, episodes: [], order: shows.size, year: yearOf(c) });
+    shows.get(key).episodes.push({ type: 'episode', season: m ? +m[2] : 1, num: m ? +m[3] : 0,
+      name: c.name, logo: c.logo, show, url: c.url });
+  }
+  for (const s of shows.values()) s.episodes.sort((a, b) => a.season - b.season || a.num - b.num);
+  data.series = [...shows.values()];
+  Prog.set('sort', 'ok', `${fmtN(data.live.length)} chaînes · ${fmtN(data.movie.length)} films · ${fmtN(data.series.length)} séries`);
+  loaded();
+}
+
+function loaded() {
+  sorted = { live: null, movie: null, series: null };
+  const fmt = n => n.toLocaleString('fr');
+  $('nLive').textContent = fmt(data.live.length);
+  $('nMovie').textContent = fmt(data.movie.length);
+  $('nSeries').textContent = fmt(data.series.length);
+  const first = data.live.length ? 'live' : data.movie.length ? 'movie' : 'series';
+  setCat(first);
+  const sum = `${fmt(data.live.length)} chaînes · ${fmt(data.movie.length)} films · ${fmt(data.series.length)} séries`;
+  status(sum); Prog.finish(sum);
+}
+
+// ================= Chargement =================
+async function loadPlaylist(l) {
+  try {
+    if (l.mode === 'xt') await loadXtream(l);
+    else {
+      const url = withHttp(l.m3u.trim());
+      Prog.open('Chargement de la playlist M3U', url.replace(/(password|pass|pwd)=[^&]*/gi, '$1=•••'),
+        [['dl', 'Téléchargement de la playlist'], ['parse', 'Analyse'], ['sort', 'Classement : TV, films, séries']]);
+      Prog.set('dl', 'run', 'Connexion…');
+      const text = await fetchText(url, 'dl');
+      Prog.set('dl', 'ok', mb(text.length) + ' téléchargés');
+      await setPlaylist(text);
+    }
+  } catch (e) {
+    const msg = e.name === 'AbortError' ? 'chargement annulé' : e.message;
+    status('Impossible de charger : ' + msg);
+    Prog.fail(msg[0].toUpperCase() + msg.slice(1), () => loadPlaylist(l));
+  }
+}
+
+async function loadFile(f) {
+  try {
+    Prog.open('Ouverture du fichier', f.name, [['read', 'Lecture du fichier'], ['parse', 'Analyse'], ['sort', 'Classement : TV, films, séries']]);
+    Prog.set('read', 'run', mb(f.size)); await tick();
+    const text = await f.text();
+    Prog.set('read', 'ok', mb(f.size) + ' lus');
+    await setPlaylist(text);
+  } catch (e) { status('Impossible d\'ouvrir : ' + e.message); Prog.fail(e.message); }
+}
+
+function tab(t) {
+  mode = t;
+  $('pM3u').hidden = t !== 'm3u'; $('pXt').hidden = t !== 'xt';
+  $('tM3u').className = t === 'm3u' ? '' : 'sec'; $('tXt').className = t === 'xt' ? '' : 'sec';
+}
+
+function openLoad() {
+  const l = cfg.last || {};
+  tab(l.mode || 'xt');
+  $('m3uUrl').value = l.m3u || ''; $('xtSrv').value = l.srv || '';
+  $('xtUser').value = l.user || ''; $('xtPass').value = l.pass || '';
+  $('dLoad').showModal();
+}
+
+function loadFromDialog() {
+  const l = { mode, m3u: $('m3uUrl').value, srv: $('xtSrv').value, user: $('xtUser').value, pass: $('xtPass').value };
+  if (mode === 'm3u' ? !l.m3u.trim() : !(l.srv.trim() && l.user.trim())) return;
+  cfg.last = $('remember').checked ? l : null; saveCfg();
+  $('dLoad').close();
+  loadPlaylist(l);
+}
+
+$('file').onchange = e => { const f = e.target.files[0]; if (f) loadFile(f); e.target.value = ''; };
+function openUrl() { $('oneUrl').value = ''; $('dUrl').showModal(); }
+function openSettings() { $('ua').value = cfg.userAgent; $('dSet').showModal(); }
+
+// ================= Tri =================
+function yearOf(x) {
+  const y = +(x.year || String(x.releaseDate || x.release_date || x.releasedate || '').slice(0, 4));
+  if (y > 1900 && y < 2100) return y;
+  const m = String(x.name || '').match(/[\(\[\s-]((?:19|20)\d{2})[\)\]]?\s*$/) || String(x.name || '').match(/\(((?:19|20)\d{2})\)/);
+  return m ? +m[1] : 0;
+}
+const SORTS = {
+  order:  ['Ordre du fournisseur', null],
+  added:  ['Derniers ajoutés', (a, b) => b.added - a.added],
+  year:   ['Année (récent)', (a, b) => (b.year || 0) - (a.year || 0)],
+  rating: ['Mieux notés', (a, b) => (b.rating || 0) - (a.rating || 0)],
+  az:     ['A → Z', (a, b) => coll.compare(a.name, b.name)],
+  za:     ['Z → A', (a, b) => coll.compare(b.name, a.name)],
+};
+const coll = new Intl.Collator('fr', { numeric: true, sensitivity: 'base' });
+const NEW = '🆕 Nouveautés (7 jours)';
+const weekAgo = () => Date.now() / 1000 - 7 * 864e2;
+let sorted = { live: null, movie: null, series: null };
+
+function sortOptions(c) {
+  const has = f => data[c].some(x => x[f]);
+  const keys = c === 'live' ? ['order', 'az', 'za', 'added'] : ['added', 'year', 'rating', 'az', 'za', 'order'];
+  return keys.filter(k => !['added', 'year', 'rating'].includes(k) || has(k));
+}
+function currentSort() {
+  const opts = sortOptions(cat), want = (cfg.sort || {})[cat];
+  return opts.includes(want) ? want : opts[0];
+}
+function getSorted() {
+  const k = currentSort();
+  if (!sorted[cat] || sorted[cat].key !== k) {
+    const f = SORTS[k][1];
+    sorted[cat] = { key: k, list: f ? [...data[cat]].sort((a, b) => f(a, b) || a.order - b.order) : data[cat] };
+  }
+  return sorted[cat].list;
+}
+$('sort').onchange = () => { cfg.sort = { ...(cfg.sort || {}), [cat]: $('sort').value }; saveCfg(); render(); };
+
+function ago(t) {
+  const d = Math.floor((Date.now() / 1000 - t) / 864e2);
+  return d <= 0 ? "ajouté aujourd'hui" : d === 1 ? 'ajouté hier' : d < 31 ? `ajouté il y a ${d} j` : d < 365 ? `ajouté il y a ${Math.floor(d / 30)} mois` : '';
+}
+function details(it) {
+  if (it.type === 'live') return '';
+  const p = [];
+  if (it.year) p.push(it.year);
+  if (it.rating) p.push('★ ' + (Math.round(it.rating * 10) / 10));
+  if (it.type === 'series' && it.episodes) p.push(it.episodes.length + ' épisodes');
+  if (it.added) { const a = ago(it.added); if (a) p.push(a); }
+  return p.join(' · ');
+}
+
+// ================= Liste =================
+function setCat(c) {
+  cat = c; openSeries = null; $('q').value = '';
+  document.querySelectorAll('.cats button').forEach(b => b.classList.toggle('on', b.dataset.cat === c));
+  const t = weekAgo(), hasNew = c !== 'live' && data[c].some(x => x.added > t);
+  const groups = [ALL, FAV, ...(hasNew ? [NEW] : []), ...new Set(data[c].map(x => x.group))];
+  $('sort').innerHTML = sortOptions(c).map(k => `<option value="${k}">${SORTS[k][0]}</option>`).join('');
+  $('sort').value = currentSort();
+  $('grp').innerHTML = groups.map(g => `<option>${esc(g)}</option>`).join('');
+  render();
+}
+document.querySelectorAll('.cats button').forEach(b => b.onclick = () => setCat(b.dataset.cat));
+
+let shown = [];
+function row(it, i, sub) {
+  const poster = it.type !== 'live';
+  const fav = it.type === 'episode' ? '' : `<span class="f ${favs.has(favKey(it)) ? 'on' : ''}" data-fav="${i}" title="Favori">★</span>`;
+  return `<div tabindex="0" class="ch ${poster ? 'poster' : ''} ${current && current.url && current.url === it.url ? 'on' : ''}" data-i="${i}">
+    ${it.logo ? `<img src="${esc(proxied(it.logo))}" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'ph',textContent:'${it.type === 'live' ? '📡' : '🎬'}'}))">` : `<span class="ph">${it.type === 'live' ? '📡' : '🎬'}</span>`}
+    <span class="n" title="${esc(it.name)}">${esc(it.name)}${sub ? `<small>${esc(sub)}</small>` : ''}</span>
+    ${fav}${it.type === 'series' ? '<span class="go">›</span>' : ''}</div>`;
+}
+
+function render() {
+  const q = $('q').value.toLowerCase();
+  if (openSeries) {
+    const sr = openSeries;
+    let html = `<div tabindex="0" class="back" data-back="1">‹ ${esc(sr.name)}</div>`;
+    if (!sr.episodes) html += '<div class="empty">Chargement des épisodes…</div>';
+    else {
+      shown = sr.episodes.filter(e => e.name.toLowerCase().includes(q));
+      let season = null;
+      shown.forEach((e, i) => {
+        if (e.season !== season) { season = e.season; html += `<div class="season">Saison ${season}</div>`; }
+        html += row(e, i, e.num ? 'Épisode ' + e.num : '');
+      });
+      if (!shown.length) html += '<div class="empty">Aucun épisode.</div>';
+    }
+    $('list').innerHTML = html;
+    return;
+  }
+  const g = $('grp').value;
+  shown = [];
+  const t = weekAgo();
+  const inGroup = g === ALL ? () => true : g === FAV ? it => favs.has(favKey(it)) : g === NEW ? it => it.added > t : it => it.group === g;
+  for (const it of getSorted()) {
+    if (shown.length >= 2000) break;
+    if (inGroup(it) && it.name.toLowerCase().includes(q)) shown.push(it);
+  }
+  $('list').innerHTML = shown.length
+    ? shown.map((it, i) => row(it, i, details(it))).join('')
+    : `<div class="empty">${data[cat].length ? 'Aucun résultat.' : 'Rien dans cette catégorie.'}</div>`;
+}
+
+$('list').onclick = async e => {
+  if (e.target.closest('[data-back]')) { openSeries = null; $('q').value = ''; return render(); }
+  const fav = e.target.dataset.fav;
+  if (fav !== undefined) {
+    const k = favKey(shown[fav]);
+    favs.has(k) ? favs.delete(k) : favs.add(k);
+    saveCfg(); return render();
+  }
+  const r = e.target.closest('.ch'); if (!r) return;
+  const it = shown[r.dataset.i];
+  if (it.type === 'series') {
+    openSeries = it; $('q').value = ''; render();
+    try { await loadEpisodes(it); } catch (err) { status('Épisodes indisponibles : ' + err.message); }
+    if (openSeries === it) render();
+  } else play(it);
+};
+$('list').addEventListener('keydown', e => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('.ch, .back')) { e.preventDefault(); e.target.click(); }
+});
+// Bouton « retour » d'Android : renvoie true si l'interface l'a géré.
+window.appBack = () => {
+  const d = [...document.querySelectorAll('dialog[open]')].pop();
+  if (d) { if (d.id !== 'dProg' || !$('pCancel')) d.close(); return true; }
+  if (openSeries) { openSeries = null; $('q').value = ''; render(); return true; }
+  return false;
+};
+$('q').oninput = render;
+$('grp').onchange = render;
+
+// ================= Lecture =================
+function stop() {
+  if (hls) { hls.destroy(); hls = null; }
+  if (ts) { ts.destroy(); ts = null; }
+  video.onerror = null; video.removeAttribute('src'); video.load();
+}
+
+function kind(url) {
+  const p = url.split('?')[0].toLowerCase();
+  if (p.endsWith('.m3u8')) return 'hls';
+  if (/\.(mp4|webm|mkv|mov|m4v|avi|mp3|aac)$/.test(p)) return 'file';
+  return 'ts';
+}
+
+const title = it => it.type === 'episode' ? `${it.show} – S${String(it.season).padStart(2,'0')}E${String(it.num).padStart(2,'0')} ${it.name.includes(it.show) ? '' : it.name}`.trim() : it.name;
+
+function play(it, forced) {
+  if (!it.url) return;
+  stop(); current = it; render();
+  const live = it.type === 'live';
+  $('recBtn').disabled = false;
+  $('recBtn').textContent = live ? '⏺ Enregistrer' : '⬇ Télécharger';
+  status('▶ ' + title(it));
+  const k = forced || kind(it.url), src = proxied(it.url);
+  if (k === 'ts' && mpegts.isSupported()) {
+    ts = mpegts.createPlayer({ type: 'mpegts', isLive: live, url: location.origin + src }, { enableStashBuffer: true, liveBufferLatencyChasing: live });
+    ts.attachMediaElement(video); ts.load(); ts.play()?.catch?.(() => {});
+    ts.on(mpegts.Events.ERROR, () => { if (!forced) play(it, 'hls'); else status('Lecture impossible : ' + title(it)); });
+  } else if (k === 'hls' && Hls.isSupported()) {
+    hls = new Hls();
+    hls.loadSource(src); hls.attachMedia(video);
+    hls.on(Hls.Events.ERROR, (_, d) => {
+      if (!d.fatal) return;
+      if (!forced) play(it, 'ts');
+      else status('Lecture impossible : ' + title(it) + ' (' + d.details + ')');
+    });
+  } else {
+    video.src = src;
+    video.onerror = () => status('Lecture impossible dans la fenêtre : ' + title(it) + ' (format non pris en charge). Tu peux quand même le télécharger.');
+  }
+  video.play().catch(() => {});
+}
+
+// ================= Enregistrement / téléchargement =================
+async function record() {
+  if (!current) return;
+  await post('/api/record/start', { name: title(current), url: current.url });
+  refreshRecs();
+}
+
+const size = b => b > 1e9 ? (b / 1e9).toFixed(2) + ' Go' : (b / 1e6).toFixed(1) + ' Mo';
+let anyRunning = false;
+async function refreshRecs() {
+  try {
+    const list = await (await fetch('/api/record/list')).json();
+    anyRunning = list.some(r => r.running);
+    $('recs').innerHTML = list.map(r => `
+      <div class="r">
+        ${r.running ? '<span class="dot"></span>' : (r.error ? '⚠' : '✔')}
+        <span class="n" title="${esc(r.path)}">${esc(r.name)} <span class="m">· ${r.started}</span></span>
+        <span class="m">${r.error ? esc(r.error) : size(r.bytes)}</span>
+        ${r.running ? `<button class="sec" onclick="post('/api/record/stop',{id:${r.id}}).then(refreshRecs)">■ Arrêter</button>` : ''}
+      </div>`).join('');
+  } catch {}
+}
+setInterval(refreshRecs, 1500);
+window.addEventListener('beforeunload', e => { if (anyRunning) { e.preventDefault(); e.returnValue = ''; } });
+
+// ================= Démarrage =================
+setInterval(() => fetch('/api/ping', { method: 'POST' }).catch(() => {}), 20000);
+fetch('/api/ping', { method: 'POST' });
+(async () => {
+  cfg = await (await fetch('/api/config')).json();
+  favs = new Set(cfg.favs || []);
+  if (cfg.last) loadPlaylist(cfg.last);
+})();
+</script>
+</body>
+</html>

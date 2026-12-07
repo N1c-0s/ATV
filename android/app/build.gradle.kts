@@ -1,0 +1,56 @@
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+
+// L'interface est partagée avec la version Windows : on copie ../../web dans les assets.
+val copyWeb by tasks.registering(Copy::class) {
+    from(rootProject.file("../web"))
+    into(layout.buildDirectory.dir("generated/webassets/web"))
+}
+
+android {
+    namespace = "com.n1c0s.moniptv"
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = "com.n1c0s.moniptv"
+        minSdk = 26
+        targetSdk = 35
+        versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
+        versionName = "1.0." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
+    }
+
+    signingConfigs {
+        create("release") {
+            storeFile = file("moniptv.keystore")
+            storePassword = "moniptv"
+            keyAlias = "moniptv"
+            keyPassword = "moniptv"
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("release")
+        }
+    }
+
+    sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/webassets"))
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = "17" }
+}
+
+tasks.named("preBuild") { dependsOn(copyWeb) }
+
+dependencies {
+    implementation("androidx.core:core-ktx:1.13.1")
+    implementation("androidx.activity:activity-ktx:1.9.3")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("org.nanohttpd:nanohttpd:2.3.1")
+}

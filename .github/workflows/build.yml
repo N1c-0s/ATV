@@ -1,0 +1,69 @@
+name: Compilation
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    name: Windows (.exe)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+      - name: Compiler
+        run: |
+          go vet ./...
+          GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -H=windowsgui" -o MonIPTV.exe .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MonIPTV-windows
+          path: MonIPTV.exe
+
+  android:
+    name: Android (.apk)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+      - name: Compiler
+        working-directory: android
+        run: gradle assembleRelease --no-daemon --stacktrace
+      - name: Renommer
+        run: cp android/app/build/outputs/apk/release/app-release.apk MonIPTV.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MonIPTV-android
+          path: MonIPTV.apk
+
+  release:
+    name: Publication
+    needs: [windows, android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: MonIPTV 1.0.${{ github.run_number }}
+          make_latest: true
+          body: |
+            - **MonIPTV.exe** : Windows 10/11, rien à installer.
+            - **MonIPTV.apk** : Android 8+ et Android TV.
+          files: |
+            MonIPTV.exe
+            MonIPTV.apk
