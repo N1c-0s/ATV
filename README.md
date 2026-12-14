@@ -20,7 +20,7 @@ Va dans **[Releases](../../releases/latest)** :
 | 📱 Android | `TVoila-Android.apk` | Téléphones et tablettes Android 8+ |
 | 📺 Android TV | `TVoila-AndroidTV.apk` | Android TV, Google TV, Fire TV, box Android |
 
-Chaque modification envoyée sur `main` recompile automatiquement les deux versions (onglet **Actions**).
+Chaque modification envoyée sur `main` recompile automatiquement les trois versions (onglet **Actions**).
 
 ## Fonctions
 
