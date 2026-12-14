@@ -67,18 +67,30 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           merge-multiple: true
+      - name: Noms par plateforme
+        run: |
+          mv TVoila.exe TVoila-Windows.exe
+          mv TVoila.apk TVoila-Android.apk
+          mv TVoila-TV.apk TVoila-AndroidTV.apk
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.${{ github.run_number }}
           name: TVoilà 1.0.${{ github.run_number }}
           make_latest: true
           body: |
-            - **TVoila.exe** : Windows 10/11, rien à installer.
-            - **TVoila.apk** : téléphones et tablettes Android 8+.
-            - **TVoila-TV.apk** : Android TV, Google TV, Fire TV et box Android.
+            ## 💻 Windows
+            **TVoila-Windows.exe** : Windows 10 et 11. Rien à installer, double-clique pour lancer.
 
+            ## 📱 Android (téléphone et tablette)
+            **TVoila-Android.apk** : Android 8 ou plus récent.
+
+            ## 📺 Android TV
+            **TVoila-AndroidTV.apk** : Android TV, Google TV, Fire TV et box Android.
+            Interface grand écran pensée pour la télécommande.
+
+            ---
             TVoilà, créé par N1c-0s.
           files: |
-            TVoila.exe
-            TVoila.apk
-            TVoila-TV.apk
+            TVoila-Windows.exe
+            TVoila-Android.apk
+            TVoila-AndroidTV.apk

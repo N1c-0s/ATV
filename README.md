@@ -14,9 +14,11 @@ avec guide des programmes, reprise de lecture et enregistrement.
 
 Va dans **[Releases](../../releases/latest)** :
 
-- `TVoila.exe` pour Windows 10/11 (rien à installer) ;
-- `TVoila.apk` pour les téléphones et tablettes Android 8 ou plus récent ;
-- `TVoila-TV.apk` pour Android TV, Google TV, Fire TV et les box Android (interface grand écran, télécommande).
+| Plateforme | Fichier | Pour |
+|---|---|---|
+| 💻 Windows | `TVoila-Windows.exe` | Windows 10 et 11, rien à installer |
+| 📱 Android | `TVoila-Android.apk` | Téléphones et tablettes Android 8+ |
+| 📺 Android TV | `TVoila-AndroidTV.apk` | Android TV, Google TV, Fire TV, box Android |
 
 Chaque modification envoyée sur `main` recompile automatiquement les deux versions (onglet **Actions**).
 
