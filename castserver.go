@@ -129,6 +129,16 @@ func castMux() http.Handler {
 			proxyWith(w, r, "/tv/proxy?k="+r.URL.Query().Get("k")+"&u=")
 		}
 	})
+	mux.HandleFunc("/tv/check", func(w http.ResponseWriter, r *http.Request) {
+		if castAuth(w, r) {
+			writeJSON(w, diagnose(r.URL.Query().Get("u")))
+		}
+	})
+	mux.HandleFunc("/tv/check/texts", func(w http.ResponseWriter, r *http.Request) {
+		if castAuth(w, r) {
+			writeJSON(w, map[string]Diag{"E07": diagResult("E07")})
+		}
+	})
 	mux.HandleFunc("/tv/transcode", func(w http.ResponseWriter, r *http.Request) {
 		if castAuth(w, r) {
 			handleTranscode(w, r)

@@ -33,6 +33,7 @@ class MainActivity : ComponentActivity() {
     private var fullView: View? = null
     private var fullCallback: WebChromeClient.CustomViewCallback? = null
     private var fileCallback: ValueCallback<Array<Uri>>? = null
+    private var lastBack = 0L
 
     private val pickFile = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         fileCallback?.onReceiveValue(if (uri != null) arrayOf(uri) else null)
@@ -81,14 +82,21 @@ class MainActivity : ComponentActivity() {
             insets
         }
 
-        web.loadUrl(app.server.address)
+        web.loadUrl(app.server.address + if (BuildConfig.IS_TV) "?tv=1" else "")
         web.requestFocus()
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 if (fullView != null) { fullCallback?.onCustomViewHidden(); exitFull(); return }
                 web.evaluateJavascript("window.appBack ? appBack() : false") { r ->
-                    if (r != "true") finish()
+                    if (r == "true") return@evaluateJavascript
+                    // À l'accueil : deux appuis sur Retour pour quitter (évite de quitter par erreur)
+                    val now = System.currentTimeMillis()
+                    if (now - lastBack < 2500) finish()
+                    else {
+                        lastBack = now
+                        Toast.makeText(this@MainActivity, "Appuie encore sur Retour pour quitter", Toast.LENGTH_SHORT).show()
+                    }
                 }
             }
         })
@@ -149,6 +157,15 @@ class MainActivity : ComponentActivity() {
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         WindowCompat.getInsetsController(window, window.decorView).show(WindowInsetsCompat.Type.systemBars())
         web.requestFocus()
+    }
+
+    /** Touche Menu de la télécommande : menu d'options (favori, lire, programme…) sur l'élément choisi. */
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        if (event.keyCode == android.view.KeyEvent.KEYCODE_MENU && fullView == null) {
+            if (event.action == android.view.KeyEvent.ACTION_UP) web.evaluateJavascript("window.openOptionsFocused && openOptionsFocused()", null)
+            return true
+        }
+        return super.dispatchKeyEvent(event)
     }
 
     override fun onResume() {

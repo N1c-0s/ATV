@@ -96,6 +96,8 @@ class LocalServer(private val ctx: Context, private val recorder: Recorder) : Na
                     } else json(ResumeStore.all(ctx))
                 }
                 "/api/openfolder" -> { onOpenFolder?.invoke(); text(200, "") }
+                "/api/check" -> json(Diag.run(ctx, bodyJson(s).anyCase("url")).json())
+                "/api/check/texts" -> json(Diag.allJson())
                 "/api/cast/status" -> json(CastHub.status())
                 "/api/cast/start" -> try { CastHub.start(ctx, this); json(CastHub.status()) } catch (e: Exception) { text(500, "impossible d'ouvrir le partage réseau : " + (e.message ?: "")) }
                 "/api/cast/stop" -> { CastHub.stop(ctx); json(CastHub.status()) }

@@ -11,6 +11,9 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.TextView
+import android.widget.Button
+import android.widget.LinearLayout
+import android.graphics.drawable.GradientDrawable
 import androidx.activity.ComponentActivity
 import androidx.annotation.OptIn
 import androidx.core.view.WindowCompat
@@ -63,6 +66,10 @@ class PlayerActivity : ComponentActivity() {
     private lateinit var view: PlayerView
     private lateinit var titleView: TextView
     private var retried = false
+    private lateinit var errBox: LinearLayout
+    private lateinit var errTitle: TextView
+    private lateinit var errText: TextView
+    private var watchToken = 0
     private var live = false
     private var key = ""
     private var title = ""
@@ -136,6 +143,7 @@ class PlayerActivity : ComponentActivity() {
         val root = FrameLayout(this)
         root.addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         root.addView(titleView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP))
+        root.addView(buildErrorBox(), FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
         setContentView(root)
 
         p.addListener(object : Player.Listener {
@@ -146,9 +154,11 @@ class PlayerActivity : ComponentActivity() {
                     p.prepare(); p.play()
                     return
                 }
-                titleView.visibility = View.VISIBLE
-                titleView.text = "$title\nLecture impossible : " + explain(error)
-                view.showController()
+                diagnoseNow(explain(error))
+            }
+
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (isPlaying) { watchToken++; hideError(); titleView.text = currentTitle() }
             }
 
             override fun onPlaybackStateChanged(state: Int) {
@@ -172,6 +182,7 @@ class PlayerActivity : ComponentActivity() {
                     titleView.text = item?.mediaMetadata?.title ?: ""
                     titleView.visibility = View.VISIBLE
                     retried = false
+                    hideError(); startWatch()
                 }
             })
         } else {
@@ -181,8 +192,92 @@ class PlayerActivity : ComponentActivity() {
         }
         p.prepare()
         if (!live) handler.postDelayed(saver, 10_000)
+        startWatch()
         p.playWhenReady = true
         setupCast(root)
+    }
+
+    // ------------------------------------------------------------ diagnostic (codes E01 à E07)
+
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+    private fun buildErrorBox(): LinearLayout {
+        errTitle = TextView(this).apply { setTextColor(Color.WHITE); setTextSize(TypedValue.COMPLEX_UNIT_SP, 26f); gravity = Gravity.CENTER }
+        errText = TextView(this).apply { setTextColor(Color.parseColor("#C9D2DE")); setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f); gravity = Gravity.CENTER; setPadding(0, dp(10), 0, dp(18)) }
+        fun btn(label: String, primary: Boolean, onClick: () -> Unit) = Button(this).apply {
+            text = label; isAllCaps = false; setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+            setTextColor(if (primary) Color.parseColor("#06121F") else Color.WHITE)
+            background = GradientDrawable().apply { cornerRadius = dp(10).toFloat(); setColor(Color.parseColor(if (primary) "#4F9DFF" else "#2C3647")) }
+            setPadding(dp(26), dp(10), dp(26), dp(10))
+            setOnClickListener { onClick() }
+            setOnFocusChangeListener { v, f -> v.scaleX = if (f) 1.08f else 1f; v.scaleY = v.scaleX; v.alpha = if (f) 1f else 0.85f }
+        }
+        val retry = btn("Réessayer", true) { retry() }
+        val back = btn("Retour", false) { finish() }
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
+            addView(retry); addView(back, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { leftMargin = dp(16) })
+        }
+        errBox = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+            setPadding(dp(36), dp(28), dp(36), dp(28))
+            background = GradientDrawable().apply { cornerRadius = dp(18).toFloat(); setColor(Color.parseColor("#E6111418")); setStroke(dp(1), Color.parseColor("#2C3647")) }
+            addView(errTitle); addView(errText); addView(row)
+            visibility = View.GONE
+        }
+        return errBox
+    }
+
+    private fun currentTitle(): String = active?.currentMediaItem?.mediaMetadata?.title?.toString() ?: title
+
+    private fun showError(code: String, msg: String, hint: String, detail: String?) {
+        errTitle.text = "$code · $msg"
+        errText.text = hint + (if (!detail.isNullOrEmpty()) "\n($detail)" else "")
+        errBox.visibility = View.VISIBLE
+        view.hideController()
+        errBox.getChildAt(2)?.let { (it as LinearLayout).getChildAt(0).requestFocus() }
+    }
+
+    private fun hideError() { if (::errBox.isInitialized) errBox.visibility = View.GONE }
+
+    private fun retry() {
+        hideError()
+        val p = active ?: return
+        p.prepare(); p.play()
+        startWatch()
+    }
+
+    /** Si la vidéo n'a pas démarré au bout de 5 s : diagnostic, puis code d'erreur (E07 seulement à 15 s si le serveur répond). */
+    private fun startWatch() {
+        val token = ++watchToken
+        handler.postDelayed({
+            if (token != watchToken || active?.isPlaying == true || view.player === castPlayer) return@postDelayed
+            diagnose(token, null, softFirst = true)
+        }, 5_000)
+    }
+
+    private fun diagnoseNow(detail: String) { diagnose(++watchToken, detail, softFirst = false) }
+
+    private fun diagnose(token: Int, detail: String?, softFirst: Boolean) {
+        val url = active?.currentMediaItem?.localConfiguration?.uri?.toString() ?: sources.firstOrNull()?.url ?: return
+        titleView.visibility = View.VISIBLE
+        titleView.text = currentTitle() + "\nVérification de la connexion…"
+        Thread {
+            val r = Diag.run(applicationContext, url)
+            runOnUiThread {
+                if (token != watchToken || isFinishing) return@runOnUiThread
+                when {
+                    r.code != "OK" -> showError(r.code, r.msg, r.hint, detail)
+                    softFirst -> {   // le serveur répond : on laisse encore 10 s avant d'afficher E07
+                        titleView.text = currentTitle() + "\nChargement lent…"
+                        handler.postDelayed({
+                            if (token == watchToken && active?.isPlaying != true) Diag.of("E07").let { showError(it.code, it.msg, it.hint, detail) }
+                        }, 10_000)
+                    }
+                    else -> Diag.of("E07").let { showError(it.code, it.msg, it.hint, detail) }
+                }
+            }
+        }.start()
     }
 
     // ------------------------------------------------------------ Chromecast
@@ -254,6 +349,7 @@ class PlayerActivity : ComponentActivity() {
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (::errBox.isInitialized && errBox.visibility == View.VISIBLE) return super.onKeyDown(keyCode, event)
         val p = active
         // Zapping : touches chaîne +/- toujours, flèches haut/bas quand les contrôles sont cachés.
         if (p != null && live && p.mediaItemCount > 1) {
@@ -275,6 +371,7 @@ class PlayerActivity : ComponentActivity() {
         val p = active ?: return
         val n = p.mediaItemCount
         p.seekTo((p.currentMediaItemIndex + d + n) % n, 0)
+        hideError()
         p.prepare(); p.play()
     }
 
@@ -285,7 +382,8 @@ class PlayerActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        handler.removeCallbacks(saver)
+        watchToken++
+        handler.removeCallbacksAndMessages(null)
         castPlayer?.setSessionAvailabilityListener(null)
         castPlayer?.release()
         player?.release()

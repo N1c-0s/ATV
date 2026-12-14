@@ -49,11 +49,15 @@ jobs:
         working-directory: android
         run: gradle assembleRelease --no-daemon --stacktrace
       - name: Renommer
-        run: cp android/app/build/outputs/apk/release/app-release.apk TVoila.apk
+        run: |
+          cp android/app/build/outputs/apk/phone/release/app-phone-release.apk TVoila.apk
+          cp android/app/build/outputs/apk/tv/release/app-tv-release.apk TVoila-TV.apk
       - uses: actions/upload-artifact@v4
         with:
           name: TVoila-android
-          path: TVoila.apk
+          path: |
+            TVoila.apk
+            TVoila-TV.apk
 
   release:
     name: Publication
@@ -70,9 +74,11 @@ jobs:
           make_latest: true
           body: |
             - **TVoila.exe** : Windows 10/11, rien à installer.
-            - **TVoila.apk** : Android 8+ et Android TV.
+            - **TVoila.apk** : téléphones et tablettes Android 8+.
+            - **TVoila-TV.apk** : Android TV, Google TV, Fire TV et box Android.
 
             TVoilà, créé par N1c-0s.
           files: |
             TVoila.exe
             TVoila.apk
+            TVoila-TV.apk

@@ -53,6 +53,11 @@
 <video id="v" style="display:none" autoplay playsinline></video>
 <div id="osd" class="hide"></div>
 <div id="bar" class="hide"><i id="barI"></i></div>
+<div class="screen" id="sErr" style="display:none;background:rgba(11,14,20,.92)">
+  <h1 id="errT" style="font-size:44px"></h1>
+  <p id="errH"></p>
+  <p style="color:#E8ECF3">OK : réessayer</p>
+</div>
 <div class="screen" id="sLoad" style="display:none;background:transparent"><div class="spin"></div></div>
 
 <script>
@@ -61,6 +66,7 @@ var video = $('v');
 var code = '';
 try { code = localStorage.getItem('tvoila-code') || ''; } catch (e) {}
 var m = /[?&]k=(\d{6})/.exec(location.search); if (m) code = m[1];
+var watchTok = 0, errShown = null, E07 = { code: 'E07', msg: 'Le flux ne démarre pas', hint: 'Le serveur répond mais la vidéo ne vient pas : connexion trop lente, ou format non pris en charge.' };
 var typed = '', lastSeq = -1, lastCtl = -1, cur = null, hls = null, ts = null, offset = 0, osdTimer = 0, connected = false;
 
 // ---------------- saisie du code ----------------
@@ -121,11 +127,12 @@ setInterval(function () {
   if (!connected) return;
   var pos = position(), dur = cur ? (cur.duration || (isFinite(video.duration) ? video.duration : 0)) : 0;
   req('POST', '/tv/report', { title: cur ? cur.title : '', pos: pos, dur: dur, paused: video.paused,
-    state: !cur ? 'idle' : video.error ? 'error' : video.readyState < 3 ? 'loading' : video.paused ? 'paused' : 'playing', seq: lastSeq });
+    err: errShown ? errShown.code + ' · ' + errShown.msg : '', state: !cur ? 'idle' : errShown ? 'error' : video.error ? 'error' : video.readyState < 3 ? 'loading' : video.paused ? 'paused' : 'playing', seq: lastSeq });
 }, 2000);
 
 // ---------------- lecture ----------------
 function stopVideo() {
+  watchTok++; hideErr();
   if (hls) { hls.destroy(); hls = null; }
   if (ts) { ts.destroy(); ts = null; }
   video.removeAttribute('src'); try { video.load(); } catch (e) {}
@@ -151,20 +158,41 @@ function start(p, ss) {
   if (kind === 'ts' && window.mpegts && mpegts.isSupported()) {
     ts = mpegts.createPlayer({ type: 'mpegts', isLive: live || !!p.transcode, url: location.origin + url }, { enableStashBuffer: true, liveBufferLatencyChasing: live });
     ts.attachMediaElement(video); ts.load(); var pr = ts.play(); if (pr && pr.catch) pr.catch(function () {});
-    ts.on(mpegts.Events.ERROR, function () { if (!p._retried) { p._retried = true; p.kind = 'hls'; start(p, ss); } else osd('Lecture impossible', p.title); });
+    ts.on(mpegts.Events.ERROR, function () { if (!p._retried) { p._retried = true; p.kind = 'hls'; start(p, ss); } else diagnose(++watchTok, false); });
   } else if ((kind === 'hls' || kind === 'ts') && window.Hls && Hls.isSupported()) {
     hls = new Hls(); hls.loadSource(url); hls.attachMedia(video);
-    hls.on(Hls.Events.ERROR, function (e, d) { if (d.fatal) osd('Lecture impossible', p.title + ' (' + d.details + ')'); });
+    hls.on(Hls.Events.ERROR, function (e, d) { if (d.fatal) diagnose(++watchTok, false); });
   } else {
     video.src = url;   // lecteur intégré de la TV (souvent HLS et MP4)
     if (ss > 0) video.onloadedmetadata = function () { video.currentTime = ss; video.onloadedmetadata = null; };
   }
   var pp = video.play(); if (pp && pp.catch) pp.catch(function () {});
   osd(p.title, live ? '● En direct' : (ss > 30 ? 'Reprise à ' + hms(ss) : ''));
+  startWatch();
 }
-video.addEventListener('playing', function () { $('sLoad').style.display = 'none'; });
+video.addEventListener('playing', function () { $('sLoad').style.display = 'none'; watchTok++; hideErr(); });
+function nowPlaying() { return !video.paused && video.readyState >= 3 && video.currentTime > 0; }
+function hideErr() { $('sErr').style.display = 'none'; errShown = null; }
+function showErr(d) { errShown = d; $('errT').textContent = d.code + ' · ' + d.msg; $('errH').textContent = d.hint; $('sErr').style.display = ''; $('sLoad').style.display = 'none'; }
+function startWatch() {
+  var tok = ++watchTok; hideErr();
+  setTimeout(function () { if (tok === watchTok && cur && !nowPlaying()) diagnose(tok, true); }, 5000);
+}
+function diagnose(tok, soft) {
+  if (!cur) return;
+  osd(cur.title, 'Vérification de la connexion…');
+  req('GET', '/tv/check?u=' + encodeURIComponent(cur.url), null, function (st, txt) {
+    if (tok !== watchTok || !cur) return;
+    var d = null; try { d = JSON.parse(txt); } catch (e) {}
+    if (!d) d = { code: 'E03', msg: 'TVoilà ne répond plus', hint: 'Le PC ou le téléphone relais est peut-être éteint.' };
+    if (d.code !== 'OK') return showErr(d);
+    if (!soft) return showErr(E07);
+    osd(cur.title, 'Chargement lent…');
+    setTimeout(function () { if (tok === watchTok && cur && !nowPlaying()) showErr(E07); }, 10000);
+  });
+}
 video.addEventListener('waiting', function () { if (cur) $('sLoad').style.display = ''; });
-video.addEventListener('error', function () { if (cur) osd('Lecture impossible', 'Format non pris en charge par cette TV. Essaie « Son converti » dans TVoilà.'); });
+video.addEventListener('error', function () { if (cur) diagnose(++watchTok, false); });
 
 function hms(t) { t = Math.max(0, Math.floor(t)); var h = Math.floor(t / 3600), mm = Math.floor(t % 3600 / 60), s = t % 60;
   return (h ? h + ':' + (mm < 10 ? '0' : '') + mm : mm) + ':' + (s < 10 ? '0' : '') + s; }
@@ -207,6 +235,7 @@ document.addEventListener('keydown', function (e) {
     else if (k === 37 || k === 39 || k === 38 || k === 40) { moveFocus(k); e.preventDefault(); }
     return;
   }
+  if (errShown && cur && k === 13) { var c = cur; hideErr(); start(c, position()); e.preventDefault(); return; }
   if (!cur) return;
   if (k === 13 || k === 415 || k === 19 || k === 10252) { control({ action: 'toggle' }); e.preventDefault(); }
   else if (k === 37 || k === 412) { control({ action: 'rel', value: -10 }); e.preventDefault(); }

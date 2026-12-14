@@ -672,6 +672,7 @@ func main() {
 	resumeAPI(mux)
 	scheduleAPI(mux)
 	castAPI(mux)
+	diagAPI(mux)
 
 	// Protection : seules les requêtes venant de notre propre fenêtre sont acceptées.
 	host := ln.Addr().String()

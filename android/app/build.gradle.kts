@@ -30,6 +30,24 @@ android {
         }
     }
 
+    buildFeatures { buildConfig = true }
+
+    // Deux applications : « TVoilà » (téléphone, tablette) et « TVoilà TV » (Android TV, box, Fire TV)
+    flavorDimensions += "device"
+    productFlavors {
+        create("phone") {
+            dimension = "device"
+            buildConfigField("boolean", "IS_TV", "false")
+            resValue("string", "app_name", "TVoilà")
+        }
+        create("tv") {
+            dimension = "device"
+            applicationIdSuffix = ".tv"
+            buildConfigField("boolean", "IS_TV", "true")
+            resValue("string", "app_name", "TVoilà TV")
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false

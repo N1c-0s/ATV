@@ -113,7 +113,11 @@
   .back { display:flex; align-items:center; gap:8px; padding:11px 12px; border-bottom:1px solid var(--line); background:#151A22; cursor:pointer; font-weight:600; }
   .season { padding:8px 12px; background:#131821; color:var(--mut); font-size:12px; text-transform:uppercase; letter-spacing:.05em; }
   section#player { flex:1; display:flex; flex-direction:column; min-width:0; }
-  #stage { flex:1; display:flex; flex-direction:column; min-height:0; background:#000; }
+  #stage { flex:1; display:flex; flex-direction:column; min-height:0; background:#000; position:relative; }
+  #errBox { position:absolute; left:50%; top:45%; transform:translate(-50%,-50%); background:#111418ee; border:1px solid var(--line2); border-radius:16px; padding:22px 26px; text-align:center; max-width:min(560px,90%); z-index:5; }
+  #errBox[hidden] { display:none; }
+  #errTitle { font-family:var(--head); font-size:21px; font-weight:700; color:#fff; }
+  #errHint { color:var(--mut); margin-top:8px; line-height:1.5; }
   #stage:fullscreen video { flex:1; }
   video { flex:1; width:100%; background:#000; min-height:0; }
   #cbar { display:flex; align-items:center; gap:8px; padding:6px 10px; background:var(--panel); border-top:1px solid var(--line); font-variant-numeric:tabular-nums; color:var(--mut); }
@@ -182,6 +186,10 @@
   .about { text-align:center; display:flex; flex-direction:column; align-items:center; gap:8px; }
   .about img { width:72px; height:72px; }
 
+  #favView { flex-direction:column; gap:26px; padding:6px 24px 28px; overflow-y:auto; }
+  .optbtns { display:flex; flex-direction:column; gap:10px; }
+  .optbtns button { padding:13px 16px; font-size:16px; text-align:left; }
+
   /* ---------- Android : vidéo dans le lecteur natif ---------- */
   body.android #stage { display:none; }
   body.casting #stage { display:none; }
@@ -189,6 +197,62 @@
   body.android #browse aside { flex:1; width:auto; }
   body.android .winonly { display:none; }
   body:not(.android) .andonly { display:none; }
+
+  /* ---------- TVoilà TV : grand écran, télécommande ---------- */
+  body.tv { font-size:19px; }
+  body.tv #castBtn, body.tv .kbd, body.tv section#player { display:none !important; }
+  body.tv #side { width:300px; padding:28px 18px; gap:6px; }
+  body.tv .brand { font-size:28px; } body.tv .brand img { width:44px; height:44px; }
+  body.tv .nav { padding:15px 18px; font-size:20px; gap:16px; border-radius:14px; }
+  body.tv .nav svg.i { width:26px; height:26px; }
+  body.tv .nav:focus { outline:3px solid var(--acc); background:#1A2B45; color:#fff; }
+  body.tv #acctCard { font-size:16px; } body.tv #acctCard .dt { font-size:15px; }
+  body.tv .credit { font-size:13px; }
+  body.tv #top { padding:20px 32px; } body.tv .search { height:56px; font-size:19px; max-width:760px; }
+  body.tv .ibtn { width:56px; height:56px; } body.tv #acctBtn { height:56px; font-size:18px; }
+  body.tv h2 { font-size:30px; }
+  body.tv #home, body.tv #searchView, body.tv #favView, body.tv #recView { padding:8px 32px 40px; gap:36px; }
+  body.tv .rowc { gap:24px; padding:8px 4px 12px; }
+  body.tv .card { width:380px; } body.tv .card .th b { font-size:24px; } body.tv .card .s1 { font-size:19px; } body.tv .card .s2 { font-size:16px; }
+  body.tv .poster { width:220px; } body.tv .poster .pi span { font-size:17px; } body.tv .poster .s2 { font-size:15px; }
+  body.tv .poster .pi .rt { font-size:15px; }
+  body.tv .card:focus .th, body.tv .poster:focus .pi { outline:5px solid var(--acc); outline-offset:3px; }
+  body.tv .card:focus, body.tv .poster:focus { transform:scale(1.05); transition:transform .12s; }
+  body.tv .card, body.tv .poster { outline:none !important; }
+  body.tv #browse aside { width:auto; flex:1; border:0; background:transparent; }
+  body.tv .filters { flex-direction:row; padding:6px 32px 16px; gap:14px; border:0; }
+  body.tv .filters input, body.tv .filters select { height:54px; font-size:18px; }
+  body.tv .filters > input { flex:1; max-width:420px; }
+  body.tv .filters > div { flex:2; }
+  body.tv #sort { width:240px !important; }
+  body.tv #list { padding:4px 32px 40px; }
+  body.tv .ch { padding:16px 20px; gap:20px; border-radius:14px; border-bottom:0; margin-bottom:8px; background:var(--panel); }
+  body.tv .ch img, body.tv .ch .ph { width:128px; height:84px; border-radius:10px; font-size:20px; }
+  body.tv .ch .n { font-size:23px; font-weight:600; }
+  body.tv .ch .n small { font-size:18px; font-weight:400; margin-top:3px; }
+  body.tv .prog { height:6px; max-width:520px; margin-top:8px; }
+  body.tv .ch .f { display:none; }
+  body.tv .ch .f.on { display:inline; font-size:28px; }
+  body.tv .ch:focus { outline:4px solid var(--acc); box-shadow:none; background:#1A2B45; }
+  body.tv .season { font-size:18px; padding:14px 4px 8px; background:transparent; }
+  body.tv .back { font-size:22px; padding:16px 20px; border-radius:14px; margin-bottom:10px; background:var(--panel); border:0; }
+  body.tv .back:focus { outline:4px solid var(--acc); }
+  /* films et séries : grandes affiches en grille */
+  body.tv #list.grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(210px, 1fr)); gap:28px 22px; align-content:start; }
+  body.tv #list.grid .ch { flex-direction:column; align-items:stretch; padding:0; gap:10px; background:transparent; margin:0; }
+  body.tv #list.grid .ch img, body.tv #list.grid .ch .ph { width:100%; height:auto; aspect-ratio:2/3; object-fit:cover; border-radius:14px; font-size:40px; }
+  body.tv #list.grid .ch .ph { background:var(--card); border:1px solid var(--line2); }
+  body.tv #list.grid .ch .n { white-space:normal; font-size:19px; line-height:1.25; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; padding:0 2px; }
+  body.tv #list.grid .ch .n small { font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  body.tv #list.grid .ch .go, body.tv #list.grid .ch .f.on { display:none; }
+  body.tv #list.grid .ch:focus { outline:none; background:transparent; transform:scale(1.06); transition:transform .12s; }
+  body.tv #list.grid .ch:focus img, body.tv #list.grid .ch:focus .ph { outline:5px solid var(--acc); outline-offset:3px; }
+  body.tv #list.grid .empty { grid-column:1/-1; }
+  body.tv dialog { font-size:19px; width:min(640px,90vw); padding:28px 32px; }
+  body.tv dialog h3 { font-size:28px; }
+  body.tv dialog button { padding:12px 20px; font-size:18px; }
+  body.tv .optbtns button { padding:16px 20px; font-size:21px; }
+  body.tv dialog button:focus { outline:4px solid var(--acc); outline-offset:2px; }
 
   /* ---------- petits écrans : barre de navigation en bas ---------- */
   @media (max-width: 820px) {
@@ -224,6 +288,7 @@
   <button class="nav" data-cat="live"><svg class="i" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M17 2l-5 5-5-5"/></svg>Direct<small id="nLive"></small></button>
   <button class="nav" data-cat="movie"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 3v18M17 3v18M3 8h4M3 16h4M17 8h4M17 16h4"/></svg>Films<small id="nMovie"></small></button>
   <button class="nav" data-cat="series"><svg class="i" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M6 3h12"/></svg>Séries<small id="nSeries"></small></button>
+  <button class="nav" data-nav="favView"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9z"/></svg>Favoris</button>
   <button class="nav" data-nav="recView"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>Enregistr.<span class="badge" id="recBadge" hidden></span></button>
   <div id="acctCard">
     <div class="st"><i id="acctDot" class="off"></i><span id="acctState">Aucun abonnement</span></div>
@@ -251,6 +316,7 @@
   <div class="view" id="home"></div>
   <div class="view" id="searchView"></div>
   <div class="view" id="recView"></div>
+  <div class="view" id="favView"></div>
 
   <div class="view" id="browse">
     <aside>
@@ -284,6 +350,11 @@
       </div>
       <div id="stage">
         <video id="v" controls autoplay></video>
+        <div id="errBox" hidden role="alert">
+          <div id="errTitle"></div>
+          <div id="errHint"></div>
+          <div class="row" style="justify-content:center"><button onclick="retryPlay()">Réessayer</button><button class="sec" onclick="hideErr(); stop(); appBack()">Retour</button></div>
+        </div>
         <div id="cbar" hidden>
           <button class="sec" id="cPlay" title="Lecture / pause">⏸</button>
           <button class="sec" id="cBack" title="Reculer de 10 s">↺ 10</button>
@@ -456,6 +527,22 @@
     <label class="opt" style="margin:0;color:var(--txt)"><input type="checkbox" class="chk" id="castAuto"><span class="grow">Envoyer automatiquement les vidéos sur la TV quand elle est connectée</span></label>
     <p style="color:var(--mut);font-size:12.5px;margin:8px 0 0">Astuce : ajoute la page en favori sur la TV, l'adresse et le code restent les mêmes.</p>
     <div class="row"><button class="sec" onclick="castNewCode()">Nouveau code</button><button class="sec" onclick="castStopAll()">Désactiver</button><button onclick="dCast.close()">OK</button></div>
+  </div>
+</dialog>
+
+<dialog id="dOpt" style="width:min(460px,92vw)">
+  <h3 id="optTitle"></h3>
+  <div id="optSub" style="color:var(--mut);margin-bottom:12px"></div>
+  <div id="optBtns" class="optbtns"></div>
+</dialog>
+
+<dialog id="dResume" style="width:min(460px,92vw)">
+  <h3 id="resTitle"></h3>
+  <div id="resSub" style="color:var(--mut);margin-bottom:14px"></div>
+  <div class="optbtns">
+    <button id="resGo">▶ Reprendre</button>
+    <button class="sec" id="resStart">⟲ Depuis le début</button>
+    <button class="sec" onclick="dResume.close()">Annuler</button>
   </div>
 </dialog>
 
@@ -938,7 +1025,20 @@ function restartCurrent() {
   saveResumeEntry(resumeKey(it), -1, 0, '');
   if (comp) startCompat(it, comp.track, 0); else { video.currentTime = 0; video.play().catch(() => {}); }
 }
-window.appResumed = async () => { await loadResume(); render(); };
+window.appResumed = async () => {
+  await loadResume();
+  if (view === 'browse') render(); else if (view === 'home') renderHome(); else if (view === 'favView') renderFav();
+  // au retour du lecteur : le focus revient sur la vidéo qu'on regardait
+  setTimeout(() => {
+    if (document.activeElement && document.activeElement !== document.body && !document.activeElement.matches('#list, #home')) return;
+    const url = current && current.url;
+    const store = view === 'home' ? ['h', homeItems] : view === 'favView' ? ['fv', favItems] : view === 'searchView' ? ['s', searchItems] : ['i', shown];
+    let el = null;
+    if (url) document.querySelectorAll(`#${view === 'browse' ? 'list' : view} [data-${store[0]}]`).forEach(x => { if (!el && store[1][+x.dataset[store[0]]]?.url === url) el = x; });
+    el = el || document.querySelector('#list .ch.on') || document.querySelector('#side .nav.on') || document.querySelector('#side .nav');
+    if (el) { el.focus({ preventScroll: true }); el.scrollIntoView({ block: 'nearest' }); }
+  }, 60);
+};
 
 function details(it) {
   if (it.type === 'live') return '';
@@ -989,6 +1089,7 @@ function render() {
   }
 }
 function renderList() {
+  $('list').classList.toggle('grid', cat !== 'live' && !openSeries);
   const q = $('q').value.toLowerCase();
   if (openSeries) {
     const sr = openSeries;
@@ -1049,7 +1150,8 @@ $('list').addEventListener('keydown', e => {
 window.appBack = () => {
   const d = [...document.querySelectorAll('dialog[open]')].pop();
   if (d) { if (d.id !== 'dProg' || !$('pCancel')) d.close(); return true; }
-  if (openSeries) { openSeries = null; $('q').value = ''; render(); return true; }
+  if (openSeries) { const sr = openSeries; openSeries = null; $('q').value = ''; render(); setTimeout(() => { const i = shown.indexOf(sr); const el = $('list').querySelector(`.ch[data-i="${i}"]`); if (el) el.focus(); }, 30); return true; }
+  if (view === 'browse' && $('q').value) { $('q').value = ''; render(); return true; }
   if ($('gq').value) { $('gq').value = ''; showView(prevView === 'searchView' ? 'home' : prevView); return true; }
   if (view !== 'home') { showView('home'); return true; }
   return false;
@@ -1065,6 +1167,38 @@ $('grp').onchange = async () => {
   lastGrp = $('grp').value;
   render();
 };
+
+// ================= Diagnostic (codes E01 à E07) =================
+let watchTok = 0, watchItem = null, diagTexts = {};
+fetch('/api/check/texts').then(r => r.ok ? r.json() : {}).then(t => diagTexts = t).catch(() => {});
+const nowPlaying = () => !video.paused && video.readyState >= 3 && video.currentTime > 0;
+function hideErr() { $('errBox').hidden = true; }
+function showErr(d, detail) {
+  $('errTitle').textContent = d.code + ' · ' + d.msg;
+  $('errHint').textContent = d.hint + (detail ? ' (' + detail + ')' : '');
+  $('errBox').hidden = false;
+  status('⚠ ' + d.code + ' · ' + d.msg);
+  const b = $('errBox').querySelector('button'); if (b) b.focus();
+}
+function startWatch(it) {
+  const tok = ++watchTok; watchItem = it; hideErr();
+  setTimeout(() => { if (tok === watchTok && !nowPlaying()) diagnosePlay(tok, null, true); }, 5000);
+}
+async function diagnosePlay(tok, detail, softFirst) {
+  const it = watchItem; if (!it) return;
+  status('▶ ' + title(it) + ' · vérification de la connexion…');
+  let d;
+  try { d = await (await post('/api/check', { url: it.url })).json(); } catch { d = { code: 'E03', msg: 'TVoilà ne répond pas', hint: '' }; }
+  if (tok !== watchTok) return;
+  if (d.code !== 'OK') return showErr(d, detail);
+  const e07 = diagTexts.E07 || { code: 'E07', msg: 'Le flux ne démarre pas', hint: '' };
+  if (!softFirst) return showErr(e07, detail);
+  status('▶ ' + title(it) + ' · chargement lent…');
+  setTimeout(() => { if (tok === watchTok && !nowPlaying()) showErr(e07, detail); }, 10000);
+}
+function diagnoseNow(detail) { if (watchItem) diagnosePlay(++watchTok, detail, false); }
+function retryPlay() { hideErr(); const it = watchItem || current; if (!it) return; if (comp) startCompat(it, comp.track, position()); else play(it); }
+video.addEventListener('playing', () => { watchTok++; hideErr(); });
 
 // ================= Lecture =================
 let FF = { available: false, installed: false };   // module audio (FFmpeg)
@@ -1098,7 +1232,9 @@ function play(it) {
   $('prevBtn').hidden = $('nextBtn').hidden = it.type !== 'live';
   if (it.type === 'episode' && it.parent) saveResumeEntry(seriesKey(it.parent), 1, 0, title(it));
   const rs = resumeMap[resumeKey(it)];
-  const startAt = it.type !== 'live' && rs && !rs.done && rs.pos > 30 ? rs.pos - 3 : 0;
+  let startAt = it.type !== 'live' && rs && !rs.done && rs.pos > 30 ? rs.pos - 3 : 0;
+  if (it._startOverride !== undefined) { startAt = it._startOverride; delete it._startOverride; }
+  else if (startAt > 0) { askResume(it, startAt, rs); return; }   // « Reprendre à … » ou « Depuis le début »
   const live = it.type === 'live';
   $('recBtn').disabled = false;
   $('recBtn').textContent = live ? '⏺ Enregistrer' : '⬇ Télécharger';
@@ -1118,6 +1254,7 @@ function play(it) {
     $('audioBtn').hidden = true;
     return;
   }
+  startWatch(it);
   if (startAt) { status('▶ ' + title(it) + ' · reprise à ' + hms(startAt)); $('resumeBtn').hidden = false; }
   if (!live && FF.installed) return probeThenPlay(it, token, startAt);
   playNative(it, null, startAt);
@@ -1137,14 +1274,14 @@ function playNative(it, forced, startAt) {
   if (k === 'ts' && mpegts.isSupported()) {
     ts = mpegts.createPlayer({ type: 'mpegts', isLive: live, url: location.origin + src }, { enableStashBuffer: true, liveBufferLatencyChasing: live });
     ts.attachMediaElement(video); ts.load(); ts.play()?.catch?.(() => {});
-    ts.on(mpegts.Events.ERROR, () => { if (!forced) playNative(it, 'hls'); else status('Lecture impossible : ' + title(it)); });
+    ts.on(mpegts.Events.ERROR, () => { if (!forced) playNative(it, 'hls'); else diagnoseNow('lecteur TS'); });
   } else if (k === 'hls' && Hls.isSupported()) {
     hls = new Hls();
     hls.loadSource(src); hls.attachMedia(video);
     hls.on(Hls.Events.ERROR, (_, d) => {
       if (!d.fatal) return;
       if (!forced) playNative(it, 'ts');
-      else status('Lecture impossible : ' + title(it) + ' (' + d.details + ')');
+      else diagnoseNow(d.details);
     });
   } else {
     video.src = src;
@@ -1252,7 +1389,8 @@ function startCompat(it, track, ss) {
   ts = mpegts.createPlayer({ type: 'mpegts', isLive: live, url: location.origin + url },
     { enableStashBuffer: true, liveBufferLatencyChasing: live, stashInitialSize: 512 * 1024 });
   ts.attachMediaElement(video); ts.load(); ts.play()?.catch?.(() => {});
-  ts.on(mpegts.Events.ERROR, () => status('Lecture impossible en mode compatibilité : ' + title(it)));
+  ts.on(mpegts.Events.ERROR, () => diagnoseNow('mode compatibilité'));
+  startWatch(it);
   // En direct : contrôles habituels. Films : barre maison pour pouvoir avancer/reculer.
   video.controls = live;
   $('cbar').hidden = live;
@@ -1353,6 +1491,7 @@ function showView(v) {
     v === 'browse' ? b.dataset.cat === cat : b.dataset.nav === v));
   if (v === 'home') renderHome();
   if (v === 'recView') renderRecView();
+  if (v === 'favView') renderFav();
 }
 document.querySelectorAll('[data-nav]').forEach(b => b.onclick = () => { $('gq').value = ''; showView(b.dataset.nav); });
 
@@ -1690,6 +1829,100 @@ function renderRecView() {
 }
 setInterval(async () => { await loadSchedules(); renderRecBadge(); renderRecView(); }, 15000);
 
+// ================= Reprise : choix =================
+function askResume(it, startAt, rs) {
+  $('resTitle').textContent = title(it);
+  $('resSub').textContent = rs && rs.dur ? `Arrêté à ${hms(rs.pos)} sur ${hms(rs.dur)}` : `Arrêté à ${hms(rs.pos)}`;
+  $('resGo').textContent = '▶ Reprendre à ' + hms(startAt);
+  $('resGo').onclick = () => { $('dResume').close(); it._startOverride = startAt; play(it); };
+  $('resStart').onclick = () => { $('dResume').close(); it._startOverride = 0; play(it); };
+  $('dResume').showModal(); setTimeout(() => $('resGo').focus(), 30);
+}
+
+// ================= Menu d'options (appui long, touche Menu, clic droit) =================
+function itemOf(el) {
+  if (!el) return null;
+  if (el.dataset.h !== undefined) return homeItems[+el.dataset.h];
+  if (el.dataset.s !== undefined) return searchItems[+el.dataset.s];
+  if (el.dataset.fv !== undefined) return favItems[+el.dataset.fv];
+  if (el.dataset.i !== undefined) return shown[+el.dataset.i];
+  return null;
+}
+const OPT_SEL = '.ch, .card, .poster';
+function openOptions(it) {
+  if (!it) return;
+  const isFav = it.type !== 'episode' && favs.has(favKey(it));
+  const rs = resumeMap[resumeKey(it)], inProg = it.type !== 'live' && it.type !== 'series' && rs && !rs.done && rs.pos > 30;
+  $('optTitle').textContent = it.type === 'episode' ? title(it) : it.name;
+  $('optSub').textContent = { live: 'Chaîne en direct', movie: 'Film', series: 'Série', episode: 'Épisode' }[it.type] || '';
+  const btns = [];
+  if (it.type === 'series') btns.push(['📂 Voir les épisodes', () => openItem(it)]);
+  else if (inProg) {
+    btns.push(['▶ Reprendre à ' + hms(rs.pos - 3), () => { it._startOverride = rs.pos - 3; openItem(it); }]);
+    btns.push(['⟲ Lire depuis le début', () => { it._startOverride = 0; openItem(it); }]);
+  } else btns.push(['▶ Lire', () => { it._startOverride = 0; openItem(it); }]);
+  if (it.type !== 'episode') btns.push([isFav ? '★ Retirer des favoris' : '⭐ Ajouter aux favoris', () => {
+    const k = favKey(it); isFav ? favs.delete(k) : favs.add(k); saveCfg();
+    status(isFav ? 'Retiré des favoris.' : 'Ajouté aux favoris ⭐'); refreshCurrentView();
+  }]);
+  if (it.type === 'live' && it.sid && xt) btns.push(['📅 Programme TV', () => { const prev = current; current = it; openEpg(); current = prev; }]);
+  if (it.type !== 'series') btns.push([it.type === 'live' ? '⏺ Enregistrer cette chaîne' : '⬇ Télécharger',
+    async () => { await post('/api/record/start', { name: title(it), url: it.url }); refreshRecs(); status('⏺ Enregistrement lancé : ' + title(it) + ' (menu Enregistr.)'); }]);
+  if (rs && it.type !== 'live') btns.push(['✓ Marquer comme ' + (rs.done ? 'non vu' : 'vu'), () => { saveResumeEntry(resumeKey(it), rs.done ? -1 : (rs.dur || 1), rs.dur || 1, title(it)).then(refreshCurrentView); }]);
+  btns.push(['Fermer', null]);
+  $('optBtns').innerHTML = btns.map((b, i) => `<button class="${i ? 'sec' : ''}" data-ob="${i}">${esc(b[0])}</button>`).join('');
+  $('optBtns').onclick = e => { const i = e.target.dataset.ob; if (i === undefined) return; $('dOpt').close(); const f = btns[+i][1]; if (f) f(); };
+  $('dOpt').showModal(); setTimeout(() => { const b = $('optBtns').querySelector('button'); if (b) b.focus(); }, 30);
+}
+window.openOptionsFocused = () => { const el = document.activeElement && document.activeElement.closest && document.activeElement.closest(OPT_SEL); if (el) openOptions(itemOf(el)); };
+function refreshCurrentView() { if (view === 'browse') render(); else if (view === 'home') renderHome(); else if (view === 'favView') renderFav(); else if (view === 'searchView') runSearch(); }
+// clic droit (PC) ou appui long au doigt (téléphone)
+document.addEventListener('contextmenu', e => {
+  const el = e.target.closest && e.target.closest(OPT_SEL); if (!el) return;
+  e.preventDefault(); openOptions(itemOf(el));
+});
+// appui long sur OK (télécommande) : menu d'options ; appui court : lecture
+let okDown = null;
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || !e.target.matches || !e.target.matches(OPT_SEL)) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  if (okDown) return;   // répétition automatique de la touche
+  const el = e.target;
+  okDown = { el, timer: setTimeout(() => { okDown && (okDown.long = true); openOptions(itemOf(el)); }, 650) };
+}, true);
+document.addEventListener('keyup', e => {
+  if (e.key !== 'Enter' || !okDown) return;
+  const d = okDown; okDown = null; clearTimeout(d.timer);
+  e.preventDefault();
+  if (!d.long) d.el.click();
+}, true);
+document.addEventListener('keydown', e => { if (e.key === 'ContextMenu' || e.key === 'i') { if (e.target.matches && e.target.matches('input, textarea')) return; window.openOptionsFocused(); } });
+
+// ================= Favoris =================
+let favItems = [];
+function renderFav() {
+  favItems = [];
+  let html = '';
+  for (const [c, label] of [['live', 'Chaînes favorites'], ['movie', 'Films favoris'], ['series', 'Séries favorites']]) {
+    const res = data[c].filter(it => favs.has(favKey(it)) && visible(it));
+    if (!res.length) continue;
+    html += `<section><div class="sec-h"><h2>${label}</h2><span style="color:var(--mut);font-size:13px">${res.length}</span></div>`;
+    html += c === 'live'
+      ? `<div class="livebox">` + res.map(it => { const k = favItems.push(it) - 1; return row(it, 'f' + k, '').replace(`data-i="f${k}"`, `data-fv="${k}"`); }).join('') + `</div>`
+      : `<div class="rowc" style="flex-wrap:wrap">` + res.map(it => homePoster(it, 0).replace('data-h="0"', `data-fv="${favItems.push(it) - 1}"`)).join('') + `</div>`;
+    html += `</section>`;
+  }
+  $('favView').innerHTML = html || `<div class="welcome"><h1 style="font-size:28px">⭐ Pas encore de favoris</h1>
+    <p>Pour ajouter une chaîne, un film ou une série : <b>appui long sur OK</b> (ou touche <b>Menu</b>) à la télécommande, <b>appui long</b> au doigt, ou <b>clic droit</b> sur PC, puis « Ajouter aux favoris ».<span class="winonly"> Sur PC, tu peux aussi cliquer sur l'étoile ★ au bout de la ligne.</span></p></div>`;
+  observeEpg();
+}
+$('favView').onclick = e => {
+  const el = e.target.closest('[data-fv]'); if (!el) return;
+  const it = favItems[+el.dataset.fv]; if (!it) return;
+  if (e.target.classList.contains('f')) { const k = favKey(it); favs.has(k) ? favs.delete(k) : favs.add(k); saveCfg(); return renderFav(); }
+  openItem(it);
+};
+
 // ================= Diffuser vers une TV =================
 let cast = { on: false, connected: false }, castCurrent = null, castLocalOnce = false, castVolume = 1, castSaveT = 0;
 async function castStatus() {
@@ -1714,7 +1947,7 @@ function updateCastUi() {
   if (playing) {
     const r = cast.report || {};
     $('castTitle').textContent = castCurrent.title;
-    const st = { playing: '▶ Lecture', paused: '⏸ Pause', loading: 'Chargement…', error: '⚠ La TV ne peut pas lire ce flux', idle: 'En attente' }[r.state] || 'Envoi à la TV…';
+    const st = r.err ? '⚠ ' + r.err : ({ playing: '▶ Lecture', paused: '⏸ Pause', loading: 'Chargement…', error: '⚠ La TV ne peut pas lire ce flux', idle: 'En attente' }[r.state] || 'Envoi à la TV…');
     const vod = !castCurrent.live && r.dur > 0;
     $('castState').textContent = st + (castCurrent.live ? ' · ● En direct' : vod ? ` · ${hms(r.pos || 0)} / ${hms(r.dur)}` : '');
     const sk = $('castSeek'); sk.hidden = !vod;
@@ -1834,6 +2067,7 @@ document.querySelectorAll('dialog').forEach(d => d.addEventListener('close', () 
 
 // ================= Démarrage =================
 if (window.AndroidPlayer) document.body.classList.add('android');
+if (/[?&]tv=1/.test(location.search)) document.body.classList.add('tv');
 setInterval(() => fetch('/api/ping', { method: 'POST' }).catch(() => {}), 20000);
 fetch('/api/ping', { method: 'POST' });
 (async () => {

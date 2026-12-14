@@ -15,7 +15,8 @@ avec guide des programmes, reprise de lecture et enregistrement.
 Va dans **[Releases](../../releases/latest)** :
 
 - `TVoila.exe` pour Windows 10/11 (rien à installer) ;
-- `TVoila.apk` pour Android 8 ou plus récent et Android TV.
+- `TVoila.apk` pour les téléphones et tablettes Android 8 ou plus récent ;
+- `TVoila-TV.apk` pour Android TV, Google TV, Fire TV et les box Android (interface grand écran, télécommande).
 
 Chaque modification envoyée sur `main` recompile automatiquement les deux versions (onglet **Actions**).
 
@@ -36,6 +37,9 @@ Chaque modification envoyée sur `main` recompile automatiquement les deux versi
   son converti par FFmpeg sur Windows si la TV n'a pas de son
 - **Chromecast** depuis le lecteur Android
 - Bouton **Actualiser la playlist** avec le nombre de nouveautés
+- **Diagnostic** quand une vidéo ne démarre pas après 5 s : codes E01 (pas d'Internet) à E07 (flux qui ne démarre pas)
+- **Menu d'options** (appui long sur OK, touche Menu, appui long au doigt, clic droit) : favoris, lire, reprendre, programme, enregistrer
+- **Reprendre la lecture** : choix « Reprendre à … » ou « Depuis le début »
 
 Enregistrements : `Vidéos\TVoila` (Windows), `Films/TVoila` (Android).
 
@@ -48,6 +52,7 @@ ffmpeg.go     Module audio Windows (pistes, conversion du son)
 resume.go     Reprise de lecture
 schedule.go   Enregistrements programmés
 castserver.go Diffusion vers le navigateur d'une TV (web/tv.html)
+diag.go       Diagnostic des flux (codes E01 à E07)
 android/      Application Android (Kotlin) : WebView + moteur local avec la même API, lecteur Media3
 brand/        Logo, icônes et bannière (SVG et PNG)
 docs/         Notes techniques

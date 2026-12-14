@@ -134,6 +134,8 @@ class TvServer(private val ctx: Context, private val local: LocalServer, port: I
                     newFixedLengthResponse(Response.Status.OK, "text/plain", "")
                 }
                 "/tv/proxy" -> local.proxy(s, "/tv/proxy?k=$k&u=")
+                "/tv/check" -> newFixedLengthResponse(Response.Status.OK, "application/json", Diag.run(ctx, s.parameters["u"]?.firstOrNull() ?: "").json().toString())
+                "/tv/check/texts" -> newFixedLengthResponse(Response.Status.OK, "application/json", JSONObject().put("E07", Diag.of("E07").json()).toString())
                 else -> newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain; charset=utf-8", "non disponible sur Android")
             }
         } catch (e: Exception) {
