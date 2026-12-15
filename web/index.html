@@ -1917,8 +1917,11 @@ document.addEventListener('contextmenu', e => {
   e.preventDefault(); openOptions(itemOf(el));
 });
 // appui long sur OK (télécommande) : menu d'options ; appui court : lecture
-let okDown = null;
+let okDown = null, okGuardUntil = 0;
 document.addEventListener('keydown', e => {
+  // OK maintenu : la télécommande répète la touche ; tant qu'elle n'est pas relâchée,
+  // ces répétitions ne doivent pas « cliquer » dans le menu qui vient de s'ouvrir.
+  if (e.key === 'Enter' && ((okDown && (okDown.long || e.repeat)) || Date.now() < okGuardUntil)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
   if (e.key !== 'Enter' || !e.target.matches || !e.target.matches(OPT_SEL)) return;
   e.preventDefault(); e.stopImmediatePropagation();
   if (okDown) return;   // répétition automatique de la touche
@@ -1928,9 +1931,11 @@ document.addEventListener('keydown', e => {
 document.addEventListener('keyup', e => {
   if (e.key !== 'Enter' || !okDown) return;
   const d = okDown; okDown = null; clearTimeout(d.timer);
-  e.preventDefault();
+  e.preventDefault(); e.stopImmediatePropagation();
   if (!d.long) d.el.click();
+  else okGuardUntil = Date.now() + 400;   // certaines télécommandes envoient encore un OK juste après le relâchement
 }, true);
+
 document.addEventListener('keydown', e => { if (e.key === 'ContextMenu' || e.key === 'i') { if (e.target.matches && e.target.matches('input, textarea')) return; window.openOptionsFocused(); } });
 
 // ================= Favoris =================

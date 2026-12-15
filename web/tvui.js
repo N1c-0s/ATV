@@ -612,7 +612,7 @@ screens.live = arg => {
   main.innerHTML = `<div class="tvscreen tvlive">
     <section class="lvband"><div class="lg" id="lvLogo"></div><div class="tx"><span class="chn" id="lvCh"></span><h1 class="hd" id="lvT"></h1>
       <div class="tvmeta" id="lvM"></div><p id="lvD"></p></div></section>
-    <div class="lvbody"><div class="lvgroups" id="lvG">${gs.map(([k, t]) => `<button class="lvg ${k === lv.group ? 'on' : ''}" data-g="${esc(k)}">${esc(t)}</button>`).join('')}</div>
+    <div class="lvbody"><div class="lvgroups" id="lvG">${gs.map(([k, t]) => `<button class="lvg ${k === lv.group ? 'on' : ''}" data-g="${esc(k)}">${esc(t)}</button>`).join('')}<div class="cghint">Appui long sur OK sur une chaîne : favoris, programme, enregistrer</div></div>
       <div class="lvgrid"><div class="lvtimes" id="lvTimes"></div><div class="lvrows" id="lvRows"></div></div></div></div>`;
   $t('#lvG').onclick = e => { const b = e.target.closest('[data-g]'); if (b) pickGroup(b.dataset.g, true); };
   $t('#lvG').addEventListener('focusin', e => { const b = e.target.closest('[data-g]'); if (!b) return; clearTimeout(pickGroup.t); pickGroup.t = setTimeout(() => pickGroup(b.dataset.g), 300); });
