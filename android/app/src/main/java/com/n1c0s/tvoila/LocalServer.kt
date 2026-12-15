@@ -104,6 +104,9 @@ class LocalServer(private val ctx: Context, private val recorder: Recorder) : Na
                 "/api/cast/newcode" -> { CastHub.newCode(ctx); json(CastHub.status()) }
                 "/api/cast/play" -> { CastHub.play(ctx, bodyJson(s)); json(CastHub.status()) }
                 "/api/cast/cmd" -> { CastHub.cmd(ctx, bodyJson(s)); json(CastHub.status()) }
+                "/api/setup/start" -> try { json(SetupHub.start(this)) } catch (e: Exception) { text(500, "impossible d'ouvrir l'accès Wi-Fi : " + (e.message ?: "")) }
+                "/api/setup/poll" -> json(SetupHub.poll())
+                "/api/setup/stop" -> { SetupHub.stop(); text(200, "") }
                 else -> asset(if (path == "/") "/index.html" else path)
             }
         } catch (e: Exception) {

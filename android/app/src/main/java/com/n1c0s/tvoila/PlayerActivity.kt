@@ -13,6 +13,14 @@ import android.widget.FrameLayout
 import android.widget.TextView
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.ListView
+import android.widget.ArrayAdapter
+import android.widget.ProgressBar
+import android.content.res.ColorStateList
+import android.graphics.drawable.ColorDrawable
+import android.text.TextUtils
+import androidx.activity.OnBackPressedCallback
+import org.json.JSONObject
 import android.graphics.drawable.GradientDrawable
 import androidx.activity.ComponentActivity
 import androidx.annotation.OptIn
@@ -74,6 +82,32 @@ class PlayerActivity : ComponentActivity() {
     private var key = ""
     private var title = ""
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val tv = BuildConfig.IS_TV
+    // bandeau info du direct (version TV)
+    private lateinit var infoPanel: LinearLayout
+    private lateinit var chList: ListView
+    private lateinit var infoName: TextView
+    private lateinit var infoNow: TextView
+    private lateinit var infoTime: TextView
+    private lateinit var infoBar: ProgressBar
+    private lateinit var infoDesc: TextView
+    private lateinit var infoNext: TextView
+    private var infoIndex = -1
+    private data class Prog(val title: String, val desc: String, val start: Long, val stop: Long)
+    private val epgCache = HashMap<String, Pair<Long, List<Prog>>>()
+    private val hideInfoRun = Runnable { hideInfo() }
+    // épisode suivant (version TV)
+    private lateinit var nextBox: LinearLayout
+    private lateinit var nextTitle: TextView
+    private lateinit var nextCount: TextView
+    private var countdown = 0
+    private val tick = object : Runnable {
+        override fun run() {
+            if (!::nextBox.isInitialized || nextBox.visibility != View.VISIBLE) return
+            countdown--
+            if (countdown <= 0) playNext() else { nextCount.text = "Lecture dans $countdown s"; handler.postDelayed(this, 1000) }
+        }
+    }
     private val saver = object : Runnable {
         override fun run() { savePosition(); handler.postDelayed(this, 10_000) }
     }
@@ -163,13 +197,13 @@ class PlayerActivity : ComponentActivity() {
 
             override fun onPlaybackStateChanged(state: Int) {
                 if (state == Player.STATE_READY) retried = false
-                if (state == Player.STATE_ENDED && !live) { savePosition(); finish() }
+                if (state == Player.STATE_ENDED && !live) {
+                    savePosition()
+                    if (tv && EpisodeQueue.items.isNotEmpty()) showNext() else finish()
+                }
             }
         })
 
-        fun mediaItem(u: String, name: String, isHls: Boolean) = MediaItem.Builder().setUri(u)
-            .setMediaMetadata(MediaMetadata.Builder().setTitle(name).build())
-            .apply { if (isHls) setMimeType(MimeTypes.APPLICATION_M3U8) }.build()
         val chans = ChannelList.items
         if (live && chans.size > 1 && chans.getOrNull(ChannelList.index)?.url == url) {
             // Chaînes en direct : toute la liste est chargée, pour zapper (boutons ⏮ ⏭ ou télécommande).
@@ -180,7 +214,7 @@ class PlayerActivity : ComponentActivity() {
                 override fun onMediaItemTransition(item: MediaItem?, reason: Int) {
                     ChannelList.index = p.currentMediaItemIndex
                     titleView.text = item?.mediaMetadata?.title ?: ""
-                    titleView.visibility = View.VISIBLE
+                    if (tv) showInfo(false) else titleView.visibility = View.VISIBLE
                     retried = false
                     hideError(); startWatch()
                 }
@@ -195,6 +229,242 @@ class PlayerActivity : ComponentActivity() {
         startWatch()
         p.playWhenReady = true
         setupCast(root)
+        if (tv) {
+            root.addView(buildInfoPanel(), FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
+            root.addView(buildNextBox(), FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END)
+                .apply { setMargins(0, 0, dp(40), dp(40)) })
+        }
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                when {
+                    ::infoPanel.isInitialized && infoPanel.visibility == View.VISIBLE -> hideInfo()
+                    else -> finish()
+                }
+            }
+        })
+    }
+
+    private fun mediaItem(u: String, name: String, isHls: Boolean) = MediaItem.Builder().setUri(u)
+        .setMediaMetadata(MediaMetadata.Builder().setTitle(name).build())
+        .apply { if (isHls) setMimeType(MimeTypes.APPLICATION_M3U8) }.build()
+
+    // ------------------------------------------------------------ bandeau info du direct (TV)
+
+    private fun label(sp: Float, color: String, bold: Boolean = false, lines: Int = 1) = TextView(this).apply {
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, sp); setTextColor(Color.parseColor(color))
+        if (bold) setTypeface(typeface, android.graphics.Typeface.BOLD)
+        maxLines = lines; ellipsize = TextUtils.TruncateAt.END
+    }
+
+    private fun buildInfoPanel(): LinearLayout {
+        chList = ListView(this).apply {
+            divider = null; selector = ColorDrawable(Color.parseColor("#F3F5FA")); setDrawSelectorOnTop(false)
+            isVerticalScrollBarEnabled = false
+            setOnItemSelectedListener(object : android.widget.AdapterView.OnItemSelectedListener {
+                override fun onItemSelected(parent: android.widget.AdapterView<*>?, v: View?, pos: Int, id: Long) { showChannelInfo(pos); bumpInfo() }
+                override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+            })
+            setOnItemClickListener { _, _, pos, _ -> zapTo(pos) }
+        }
+        infoName = label(15f, "#8D96AA", true)
+        infoNow = label(26f, "#FFFFFF", true)
+        infoTime = label(15f, "#C9CFDB")
+        infoBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 1000; progressTintList = ColorStateList.valueOf(Color.parseColor("#FF5C6C"))
+            progressBackgroundTintList = ColorStateList.valueOf(Color.parseColor("#55FFFFFF"))
+        }
+        infoDesc = label(15f, "#AEB6C6", lines = 2)
+        infoNext = label(15f, "#8D96AA")
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.BOTTOM
+            setPadding(dp(28), 0, 0, 0)
+            addView(infoName); addView(infoNow, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
+            addView(infoTime, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(2) })
+            addView(infoBar, LinearLayout.LayoutParams(dp(260), dp(4)).apply { topMargin = dp(8) })
+            addView(infoDesc, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+            addView(infoNext, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
+        }
+        infoPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.BOTTOM
+            setPadding(dp(40), dp(80), dp(40), dp(32))
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.parseColor("#000B0E14"), Color.parseColor("#E60B0E14"), Color.parseColor("#F50B0E14")))
+            addView(chList, LinearLayout.LayoutParams(dp(300), dp(250)))
+            addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            visibility = View.GONE
+        }
+        return infoPanel
+    }
+
+    private fun currentIndex(): Int {
+        val p = active
+        return if (p != null && p.mediaItemCount > 1) p.currentMediaItemIndex else ChannelList.index
+    }
+
+    /** OK sur une chaîne : programme + liste des chaînes ; en zappant : programme seul. */
+    private fun showInfo(withList: Boolean) {
+        if (!tv || !live || !::infoPanel.isInitialized) return
+        val chans = ChannelList.items
+        val idx = currentIndex()
+        val list = withList && chans.size > 1
+        chList.visibility = if (list) View.VISIBLE else View.GONE
+        if (list) {
+            if (chList.adapter == null || chList.adapter.count != chans.size) {
+                chList.adapter = object : ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, chans.map { "${it.num}   ${it.name}" }) {
+                    override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                        val v = super.getView(position, convertView, parent) as TextView
+                        v.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f); v.maxLines = 1; v.ellipsize = TextUtils.TruncateAt.END
+                        v.setPadding(dp(16), dp(10), dp(16), dp(10))
+                        val sel = parent is ListView && (parent.selectedItemPosition == position) && parent.hasFocus()
+                        v.setTextColor(Color.parseColor(if (sel) "#0B0E14" else if (position == currentIndex()) "#4F9DFF" else "#E3E7EF"))
+                        return v
+                    }
+                }
+            }
+            chList.setSelection(idx)
+            chList.requestFocus()
+        }
+        view.hideController()
+        titleView.visibility = View.GONE
+        infoPanel.visibility = View.VISIBLE
+        showChannelInfo(idx)
+        bumpInfo(if (list) 10_000 else 4_500)
+    }
+
+    private fun bumpInfo(ms: Long = 10_000) {
+        handler.removeCallbacks(hideInfoRun)
+        handler.postDelayed(hideInfoRun, if (::chList.isInitialized && chList.visibility == View.VISIBLE) maxOf(ms, 10_000) else ms)
+    }
+
+    private fun hideInfo() {
+        if (!::infoPanel.isInitialized) return
+        handler.removeCallbacks(hideInfoRun)
+        infoPanel.visibility = View.GONE
+        view.requestFocus()
+    }
+
+    private fun zapTo(pos: Int) {
+        val p = active ?: return
+        if (pos in 0 until p.mediaItemCount && pos != p.currentMediaItemIndex) {
+            p.seekTo(pos, 0); hideError(); p.prepare(); p.play()
+        }
+        chList.visibility = View.GONE
+        view.requestFocus()
+        showChannelInfo(pos)
+        bumpInfo(4_500)
+    }
+
+    private fun hm(t: Long): String = java.text.SimpleDateFormat("HH:mm", java.util.Locale.FRANCE).format(java.util.Date(t * 1000))
+
+    private fun showChannelInfo(i: Int) {
+        infoIndex = i
+        if (::chList.isInitialized) (chList.adapter as? ArrayAdapter<*>)?.notifyDataSetChanged()
+        val ch = ChannelList.items.getOrNull(i)
+        infoName.text = if (ch != null) "${ch.num}  ·  ${ch.name}".uppercase(java.util.Locale.FRANCE) else title.uppercase(java.util.Locale.FRANCE)
+        if (ch == null || ch.epg.isEmpty()) { fillInfo(null, false); return }
+        val c = epgCache[ch.epg]
+        if (c != null && System.currentTimeMillis() - c.first < 10 * 60_000) { fillInfo(c.second, true); return }
+        infoNow.text = ch.name; infoTime.text = "Chargement du programme…"; infoBar.visibility = View.INVISIBLE; infoDesc.text = ""; infoNext.text = ""
+        val url = ch.epg
+        Thread {
+            val list = try {
+                Net.get(url).use { r -> parseEpg(r.body?.string() ?: "") }
+            } catch (_: Exception) { emptyList() }
+            runOnUiThread {
+                epgCache[url] = System.currentTimeMillis() to list
+                if (infoIndex == i && !isFinishing) fillInfo(list, true)
+            }
+        }.start()
+    }
+
+    private fun parseEpg(body: String): List<Prog> {
+        val a = try { JSONObject(body).optJSONArray("epg_listings") } catch (_: Exception) { null } ?: return emptyList()
+        fun b64(s: String) = try { String(android.util.Base64.decode(s, android.util.Base64.DEFAULT), Charsets.UTF_8) } catch (_: Exception) { s }
+        return List(a.length()) { k -> a.getJSONObject(k) }.map {
+            Prog(b64(it.optString("title")), b64(it.optString("description")),
+                it.optString("start_timestamp").toLongOrNull() ?: 0L, it.optString("stop_timestamp").toLongOrNull() ?: 0L)
+        }.filter { it.stop > 0 }.sortedBy { it.start }
+    }
+
+    private fun fillInfo(list: List<Prog>?, hasEpg: Boolean) {
+        val now = System.currentTimeMillis() / 1000
+        val cur = list?.firstOrNull { it.start <= now && it.stop > now }
+        val nxt = list?.firstOrNull { it.start >= (cur?.stop ?: now) }
+        val ch = ChannelList.items.getOrNull(infoIndex)
+        infoNow.text = cur?.title ?: (ch?.name ?: title)
+        infoTime.text = when {
+            cur != null -> "● En direct  ·  ${hm(cur.start)} – ${hm(cur.stop)}"
+            hasEpg -> "● En direct  ·  pas d'informations sur le programme"
+            else -> "● En direct"
+        }
+        infoBar.visibility = if (cur != null) View.VISIBLE else View.INVISIBLE
+        if (cur != null) infoBar.progress = ((now - cur.start) * 1000 / maxOf(1, cur.stop - cur.start)).toInt()
+        infoDesc.text = cur?.desc ?: ""
+        infoNext.text = if (nxt != null) "Ensuite : ${nxt.title}  ·  ${hm(nxt.start)}" else ""
+    }
+
+    // ------------------------------------------------------------ épisode suivant (TV)
+
+    private fun buildNextBox(): LinearLayout {
+        nextTitle = label(22f, "#FFFFFF", true, 2)
+        nextCount = label(16f, "#C9CFDB")
+        fun btn(text: String, primary: Boolean, onClick: () -> Unit) = Button(this).apply {
+            this.text = text; isAllCaps = false; setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
+            setTextColor(if (primary) Color.parseColor("#06121F") else Color.WHITE)
+            background = GradientDrawable().apply { cornerRadius = dp(24).toFloat(); setColor(Color.parseColor(if (primary) "#4F9DFF" else "#2C3647")) }
+            setPadding(dp(24), dp(8), dp(24), dp(8))
+            setOnClickListener { onClick() }
+            setOnFocusChangeListener { v, f -> v.scaleX = if (f) 1.07f else 1f; v.scaleY = v.scaleX; v.alpha = if (f) 1f else 0.8f }
+        }
+        val now = btn("▶  Regarder maintenant", true) { playNext() }
+        val back = btn("Retour", false) { finish() }
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(now); addView(back, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(14) })
+        }
+        nextBox = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(28), dp(22), dp(28), dp(22))
+            background = GradientDrawable().apply { cornerRadius = dp(18).toFloat(); setColor(Color.parseColor("#EE111418")); setStroke(dp(1), Color.parseColor("#2C3647")) }
+            addView(label(14f, "#8D96AA", true).apply { text = "ÉPISODE SUIVANT" })
+            addView(nextTitle, LinearLayout.LayoutParams(dp(420), -2).apply { topMargin = dp(6) })
+            addView(nextCount, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(4); bottomMargin = dp(16) })
+            addView(row)
+            visibility = View.GONE
+        }
+        return nextBox
+    }
+
+    private fun showNext() {
+        val e = EpisodeQueue.items.firstOrNull() ?: return finish()
+        view.hideController()
+        nextTitle.text = e.title
+        countdown = 10
+        nextCount.text = "Lecture dans $countdown s"
+        nextBox.visibility = View.VISIBLE
+        (nextBox.getChildAt(3) as LinearLayout).getChildAt(0).requestFocus()
+        handler.removeCallbacks(tick)
+        handler.postDelayed(tick, 1000)
+    }
+
+    private fun playNext() {
+        handler.removeCallbacks(tick)
+        val e = EpisodeQueue.items.firstOrNull() ?: return finish()
+        EpisodeQueue.items = EpisodeQueue.items.drop(1)
+        nextBox.visibility = View.GONE
+        key = e.key.ifEmpty { e.url }
+        title = e.title
+        if (e.series.isNotEmpty()) ResumeStore.put(this, e.series, 1.0, 0.0, e.title)
+        val r = ResumeStore.all(this).optJSONObject(key)
+        val startMs = if (r != null && !r.optBoolean("done") && r.optDouble("pos", 0.0) > 30) ((r.optDouble("pos") - 3) * 1000).toLong() else 0L
+        sources = listOf(Src(e.url, e.title, e.hls))
+        val p = active ?: return finish()
+        val item = if (p === castPlayer) castItem(sources[0]) else mediaItem(e.url, e.title, e.hls)
+        p.setMediaItem(item, startMs)
+        p.prepare(); p.play()
+        titleView.text = title; titleView.visibility = View.VISIBLE
+        retried = false
+        hideError(); startWatch()
+        view.requestFocus()
     }
 
     // ------------------------------------------------------------ diagnostic (codes E01 à E07)
@@ -348,9 +618,20 @@ class PlayerActivity : ComponentActivity() {
         else -> e.errorCodeName
     }
 
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (::infoPanel.isInitialized && infoPanel.visibility == View.VISIBLE && event.action == KeyEvent.ACTION_DOWN) bumpInfo(4_500)
+        return super.dispatchKeyEvent(event)
+    }
+
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         if (::errBox.isInitialized && errBox.visibility == View.VISIBLE) return super.onKeyDown(keyCode, event)
+        if (::nextBox.isInitialized && nextBox.visibility == View.VISIBLE) return super.onKeyDown(keyCode, event)
         val p = active
+        // Version TV : OK sur une chaîne → bandeau avec le programme et la liste des chaînes.
+        if (tv && live && !view.isControllerFullyVisible && infoPanel.visibility != View.VISIBLE &&
+            (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_INFO || keyCode == KeyEvent.KEYCODE_GUIDE)) {
+            showInfo(true); return true
+        }
         // Zapping : touches chaîne +/- toujours, flèches haut/bas quand les contrôles sont cachés.
         if (p != null && live && p.mediaItemCount > 1) {
             val hidden = !view.isControllerFullyVisible

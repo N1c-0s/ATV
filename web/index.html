@@ -254,6 +254,7 @@
   body.tv .optbtns button { padding:16px 20px; font-size:21px; }
   body.tv dialog button:focus { outline:4px solid var(--acc); outline-offset:2px; }
 
+  .tvonly { display:none; } body.tv .tvonly { display:block; }
   /* ---------- petits écrans : barre de navigation en bas ---------- */
   @media (max-width: 820px) {
     body { flex-direction:column-reverse; }
@@ -384,6 +385,7 @@
 
 <dialog id="dLoad">
   <h3 id="loadTitle">Ajouter un compte</h3>
+  <button class="tvonly" onclick="dLoad.close(); TVUI.qr()" style="width:100%;margin:4px 0 10px">📱 Remplir depuis mon téléphone (QR code)</button>
   <label>Nom du compte</label>
   <input id="accName" placeholder="Ex. : Salon, Abonnement principal…">
   <div class="tabs" style="margin-top:12px">
@@ -406,6 +408,21 @@
     <button class="sec" onclick="dLoad.close()">Annuler</button>
     <button onclick="loadFromDialog()">Charger</button>
   </div>
+</dialog>
+
+<dialog id="dQr" style="width:min(980px,88vw)">
+  <h3>📱 Ajouter mon abonnement avec le téléphone</h3>
+  <div style="display:flex;gap:28px;align-items:center;margin-top:10px">
+    <div id="qrImg" style="flex:none;width:min(300px,30vw);aspect-ratio:1;background:#fff;border-radius:14px;padding:12px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;color:#0B0E14">…</div>
+    <div style="display:flex;flex-direction:column;gap:12px;line-height:1.5">
+      <div><b>1.</b> Connecte ton téléphone au <b>même Wi-Fi</b> que la TV.</div>
+      <div><b>2.</b> Ouvre l'<b>appareil photo</b> et vise ce code.</div>
+      <div><b>3.</b> Remplis le formulaire sur le téléphone : la TV charge tes chaînes toute seule.</div>
+      <div style="color:var(--mut);font-size:.9em">Ou tape cette adresse dans le navigateur du téléphone :<br><b id="qrUrl" style="color:var(--txt);word-break:break-all"></b></div>
+      <div id="qrState" style="color:var(--acc)"></div>
+    </div>
+  </div>
+  <div class="row"><button class="sec" onclick="dQr.close()">Fermer</button></div>
 </dialog>
 
 <dialog id="dProg">
@@ -1253,7 +1270,16 @@ function play(it) {
   if (window.AndroidPlayer) {   // Android : lecteur vidéo natif (son Dolby, pistes audio, plein écran)
     if (live && AndroidPlayer.setChannels) {   // pour zapper depuis le lecteur natif
       const ch = zapList();
-      AndroidPlayer.setChannels(JSON.stringify(ch.map(c => ({ url: c.url, name: c.name, hls: kind(c.url) === 'hls' }))), Math.max(0, ch.findIndex(c => c.url === it.url)));
+      AndroidPlayer.setChannels(JSON.stringify(ch.map(c => ({ url: c.url, name: c.name, hls: kind(c.url) === 'hls',
+        epg: xt && c.sid ? xt.api + '&action=get_short_epg&stream_id=' + c.sid + '&limit=4' : '' }))), Math.max(0, ch.findIndex(c => c.url === it.url)));
+    }
+    if (AndroidPlayer.setQueue) {   // version TV : épisodes suivants, enchaînés automatiquement
+      let q = [];
+      if (document.body.classList.contains('tv') && it.type === 'episode' && it.parent && it.parent.episodes) {
+        const eps = it.parent.episodes, i = eps.indexOf(it);
+        if (i >= 0) q = eps.slice(i + 1, i + 31).map(e => ({ url: e.url, title: title(e), hls: kind(e.url) === 'hls', key: resumeKey(e), series: seriesKey(it.parent) }));
+      }
+      AndroidPlayer.setQueue(JSON.stringify(q));
     }
     AndroidPlayer.play(it.url, title(it), live, kind(it.url) === 'hls', startAt, resumeKey(it));
     if (startAt) status('▶ ' + title(it) + ' · reprise à ' + hms(startAt));
@@ -2079,7 +2105,7 @@ if (window.AndroidPlayer) document.body.classList.add('android');
 if (/[?&]tv=1/.test(location.search)) {
   document.body.classList.add('tv');
   document.head.insertAdjacentHTML('beforeend', '<link rel="stylesheet" href="tvui.css">');
-  document.write('<script src="tvui.js"><\/script>');
+  document.write('<script src="qrcode.js"><\/script><script src="tvui.js"><\/script>');
 }
 setInterval(() => fetch('/api/ping', { method: 'POST' }).catch(() => {}), 20000);
 fetch('/api/ping', { method: 'POST' });

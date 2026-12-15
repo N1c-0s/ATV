@@ -132,6 +132,11 @@ body.tv { background:#0B0E14; }
   display:flex; align-items:center; justify-content:center; font-family:'Space Grotesk', Inter, sans-serif; font-size:2rem; color:#8D96AA; }
 .tvfiche .cast b { font-size:1.2rem; font-weight:600; line-height:1.2; } .tvfiche .cast small { font-size:1.05rem; color:#8D96AA; line-height:1.2; }
 .tvfiche .tmdbm { position:absolute; right:3.5rem; bottom:2rem; display:flex; align-items:center; gap:.7rem; font-size:1.05rem; color:#6B7488; }
+.tvfiche .castside { position:absolute; right:3.5rem; top:11rem; max-width:42rem; padding:1.4rem 1.6rem; border-radius:1.4rem; background:rgba(11,14,20,.72); }
+.tvfiche .castside:empty { display:none; }
+.tvfiche .castside .cast { flex-wrap:wrap; justify-content:flex-start; gap:1.4rem 1.2rem; }
+.tvfiche .castside .cast div { width:8.6rem; }
+.tvfiche .tmdbm i.mz { background:#16302D; color:#3FC1B0; }
 .tvfiche .tmdbm i { font-style:normal; padding:.15rem .6rem; border-radius:.4rem; background:#0D253F; color:#01B4E4; font-weight:700; letter-spacing:.04em; }
 .tvfiche .seas .tv-items { padding:.4rem .6rem .6rem; margin-left:-.6rem; gap:2.6rem; overflow:visible; }
 .sbt { flex:none; padding:.3rem .2rem .6rem !important; font-family:'Space Grotesk', Inter, sans-serif; font-size:1.75rem; font-weight:600 !important; color:#6B7488 !important;

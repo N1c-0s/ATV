@@ -117,6 +117,26 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface
         fun setChannels(json: String, index: Int) { ChannelList.set(json, index) }
 
+        /** Épisodes suivants, pour enchaîner automatiquement (version TV). */
+        @JavascriptInterface
+        fun setQueue(json: String) { EpisodeQueue.set(json) }
+
+        /** Bande-annonce : ouvre l'application YouTube (ou le navigateur). */
+        @JavascriptInterface
+        fun openYoutube(key: String) {
+            val id = key.substringAfter("v=").substringAfterLast('/').substringBefore('&').substringBefore('?').trim()
+            if (id.isEmpty()) return
+            runOnUiThread {
+                val app = android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse("vnd.youtube:$id"))
+                val webIntent = android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=$id"))
+                try { startActivity(app) } catch (_: Exception) {
+                    try { startActivity(webIntent) } catch (_: Exception) {
+                        Toast.makeText(this@MainActivity, "Installe l'application YouTube pour voir la bande-annonce", Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+        }
+
         @JavascriptInterface
         fun play(url: String, title: String, live: Boolean, hls: Boolean, startSec: Double, resumeKey: String) {
             if (!live) ChannelList.clear()

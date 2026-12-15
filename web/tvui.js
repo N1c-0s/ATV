@@ -28,6 +28,8 @@ const ICON = {
   down: '<path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/>',
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
+  film: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18"/><path d="M7 5l2 4"/><path d="M12 5l2 4"/><path d="M17 5l2 4"/>',
+  phone: '<rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/>',
 };
 const svg = (k, extra = '') => `<svg viewBox="0 0 24 24" aria-hidden="true" ${extra}>${ICON[k]}</svg>`;
 
@@ -171,12 +173,12 @@ async function providerInfo(it) {
     const i = (r && r.info) || {};
     out = { plot: i.plot || i.description || '', genre: i.genre || '', runtime: fmtDur(i.duration_secs) || (i.duration ? String(i.duration).replace(/^0?(\d+):(\d\d):\d\d$/, (m, h, mm) => +h ? `${+h} h ${mm}` : `${+mm} min`) : ''),
       director: i.director || '', cast: i.cast || i.actors || '', rating: +i.rating || 0, backdrop: firstOf(i.backdrop_path) || '',
-      tmdb: +i.tmdb_id || 0, year: yearOf({ releasedate: i.releasedate || i.release_date }), country: i.country || '' };
+      tmdb: +i.tmdb_id || 0, year: yearOf({ releasedate: i.releasedate || i.release_date }), country: i.country || '', trailer: i.youtube_trailer || '' };
   } else if (it.type === 'series') {
     if (xt && it.seriesId) await loadEpisodes(it);
     const i = it.info || {};
     out = { plot: i.plot || '', genre: i.genre || '', runtime: i.episode_run_time ? i.episode_run_time + ' min / épisode' : '', director: i.director || '',
-      cast: i.cast || '', rating: +i.rating || 0, backdrop: firstOf(i.backdrop_path) || '', tmdb: +(i.tmdb || i.tmdb_id) || 0, year: yearOf({ releaseDate: i.releaseDate || i.release_date }) };
+      cast: i.cast || '', rating: +i.rating || 0, backdrop: firstOf(i.backdrop_path) || '', tmdb: +(i.tmdb || i.tmdb_id) || 0, year: yearOf({ releaseDate: i.releaseDate || i.release_date }), trailer: i.youtube_trailer || '' };
   }
   if (out) T.vodCache.set(k, out);
   return out;
@@ -212,8 +214,8 @@ async function tmdbFor(it, info) {
     id = s && s.results && s.results[0] && s.results[0].id;
   }
   if (!id) { T.tmdbCache.set(k, null); return null; }
-  const d = await tmdbGet(tv ? `/tv/${id}?language=fr-FR&append_to_response=aggregate_credits,content_ratings`
-                              : `/movie/${id}?language=fr-FR&append_to_response=credits,release_dates`);
+  const d = await tmdbGet(tv ? `/tv/${id}?language=fr-FR&append_to_response=aggregate_credits,content_ratings,videos&include_video_language=fr,en,null`
+                              : `/movie/${id}?language=fr-FR&append_to_response=credits,release_dates,videos&include_video_language=fr,en,null`);
   if (!d) return null;
   const credits = tv ? d.aggregate_credits : d.credits;
   const cast = ((credits && credits.cast) || []).slice(0, 8).map(c => ({ name: c.name, role: c.character || (c.roles && c.roles[0] && c.roles[0].character) || '', photo: c.profile_path ? TMDB_IMG + 'w185' + c.profile_path : '' }));
@@ -228,8 +230,28 @@ async function tmdbFor(it, info) {
     backdrop: d.backdrop_path ? TMDB_IMG + 'w1280' + d.backdrop_path : '', cast,
     director: tv ? (d.created_by || []).map(c => c.name).slice(0, 2).join(', ') : who(['Director']),
     writer: tv ? '' : who(['Screenplay', 'Writer', 'Novel']), age: /^(U|TP|0|Tous publics|ALL)$/i.test(age) ? 'Tous publics' : age ? '-' + String(age).replace(/\D/g, '') : '',
-    seasons: tv ? d.number_of_seasons : 0,
+    seasons: tv ? d.number_of_seasons : 0, src: 'TMDB',
+    trailer: (((d.videos || {}).results || []).filter(v => v.site === 'YouTube' && (v.type === 'Trailer' || v.type === 'Teaser'))
+      .sort((a, b) => (b.iso_639_1 === 'fr') - (a.iso_639_1 === 'fr') || (b.type === 'Trailer') - (a.type === 'Trailer'))[0] || {}).key || '',
   };
+  T.tmdbCache.set(k, out);
+  return out;
+}
+
+// ---------- TVmaze (séries, sans clé) ----------
+const stripHtml = h => String(h || '').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s{2,}/g, ' ').trim();
+async function tvmazeFor(sr) {
+  const k = 'mz|' + keyOf(sr);
+  if (T.tmdbCache.has(k)) return T.tmdbCache.get(k);
+  const url = 'https://api.tvmaze.com/singlesearch/shows?q=' + encodeURIComponent(cleanTitle(sr.name)) + '&embed=cast';
+  let r;
+  try { r = await fetch(url); } catch { r = await fetch(proxied(url)).catch(() => null); }
+  if (!r || !r.ok) { T.tmdbCache.set(k, null); return null; }
+  const d = await r.json();
+  const cast = ((d._embedded || {}).cast || []).slice(0, 8).map(c => ({ name: (c.person || {}).name || '', role: (c.character || {}).name || '',
+    photo: (c.person && c.person.image && c.person.image.medium) || (c.character && c.character.image && c.character.image.medium) || '' }));
+  const out = { title: d.name, plot: '', plotEn: stripHtml(d.summary), genre: '', rating: (d.rating || {}).average || 0,
+    year: +(String(d.premiered || '').slice(0, 4)) || 0, cast, src: 'TVmaze', backdrop: '', tagline: '', age: '', director: '', writer: '' };
   T.tmdbCache.set(k, out);
   return out;
 }
@@ -289,7 +311,7 @@ screens.home = () => {
   if (!curAcc() && !data.live.length && !data.movie.length && !data.series.length) {
     main.innerHTML = `<div class="tvscreen"><div class="tvempty"><h1 class="hd"><span style="color:#4F9DFF">TV</span>oilà</h1>
       Ajoute ton abonnement (Xtream Codes ou playlist M3U) pour retrouver tes chaînes, tes films et tes séries.<br>
-      <button class="tvbtn pri" data-first onclick="openLoad()">＋ Ajouter mon abonnement</button></div></div>`;
+      <button class="tvbtn pri" data-first onclick="TVUI.qr()">📱 Ajouter avec mon téléphone</button><button class="tvbtn" onclick="openLoad()">⌨ Saisir avec la télécommande</button></div></div>`;
     return;
   }
   const rows = [];
@@ -365,7 +387,8 @@ screens.fiche = it => {
       ${tv ? `<section class="tv-row seas"><div class="tv-items" id="fSeas"><span style="font-size:1.4rem;color:#8D96AA">Chargement des épisodes…</span></div></section>
               <section class="tv-row eps"><div class="tv-items" id="fEps"></div></section>` : '<div class="castsec" id="fCast"></div>'}
     </div>
-    <div class="tmdbm" id="fTmdb" hidden><i>TMDB</i>Infos et photos fournies par TMDB</div>
+    ${tv ? '<div class="castside" id="fCast"></div>' : ''}
+    <div class="tmdbm" id="fTmdb" hidden></div>
   </div>`;
   ficheButtons(it);
   ficheInfo(it, null, null);
@@ -374,10 +397,18 @@ screens.fiche = it => {
     const info = await providerInfo(it).catch(() => null);
     if (tok !== heroTok) return;
     ficheInfo(it, info, null);
-    if (tv) { ficheSeasons(it); ficheButtons(it, true); }
-    const tm = await tmdbFor(it, info).catch(() => null);
-    if (tok !== heroTok || !tm) return;
+    if (tv) ficheSeasons(it);
+    ficheButtons(it, true);
+    let tm = await tmdbFor(it, info).catch(() => null);
+    if (tok !== heroTok) return;
+    if (tv && !(tm && tm.cast && tm.cast.length)) {   // séries : photos des acteurs par TVmaze si TMDB n'en donne pas
+      const mz = await tvmazeFor(it).catch(() => null);
+      if (tok !== heroTok) return;
+      if (mz) tm = tm ? { ...tm, cast: mz.cast, src: 'TMDB · TVmaze' } : { ...mz, plot: (info && info.plot) ? '' : mz.plotEn };
+    }
+    if (!tm) return;
     ficheInfo(it, info, tm);
+    ficheButtons(it, true);
   })();
 };
 function ficheInfo(it, info, tm) {
@@ -412,7 +443,9 @@ function ficheInfo(it, info, tm) {
   if (pg) { const r = resumeOf(it); const p = pctOf(it); pg.innerHTML = p != null ? `<span class="tr"><i style="width:${p}%"></i></span><span>${leftTxt(r)}</span>` : r && r.done ? '<span>✓ Déjà vu</span>' : ''; }
   const cs = $t('#fCast');
   if (cs) cs.innerHTML = tm.cast && tm.cast.length ? `<h3>Distribution</h3><div class="cast">${tm.cast.slice(0, 8).map(c => `<div><span class="ph" style="${c.photo ? `background-image:url('${c.photo}')` : ''}">${c.photo ? '' : esc(c.name.split(' ').map(w => w[0]).join('').slice(0, 2))}</span><b>${esc(c.name)}</b><small>${esc(c.role)}</small></div>`).join('')}</div>` : '';
-  $t('#fTmdb').hidden = !tm.title;
+  const src = tm.src || '';
+  $t('#fTmdb').hidden = !src;
+  $t('#fTmdb').innerHTML = src ? src.split(' · ').map(x => `<i class="${x === 'TVmaze' ? 'mz' : ''}">${x}</i>`).join('') + `Infos et photos fournies par ${src.replace(' · ', ' et ')}` : '';
 }
 function nextEpisode(sr) {
   const eps = sr.episodes || []; if (!eps.length) return null;
@@ -435,6 +468,8 @@ function ficheButtons(it, keepFocus) {
     else b.push(['start', 'pri', `${svg('play')}Lire`]);
   }
   b.push(['fav', 'rnd' + (isFav ? ' gold' : ''), svg('fav') + `<span class="lb">${isFav ? 'Retirer des favoris' : 'Ajouter aux favoris'}</span>`]);
+  const trailer = ((T.tmdbCache.get(keyOf(it)) || {}).trailer) || ((T.vodCache.get(keyOf(it)) || {}).trailer) || '';
+  if (trailer && window.AndroidPlayer && AndroidPlayer.openYoutube) b.push(['trailer', 'rnd', svg('film') + '<span class="lb">Bande-annonce</span>']);
   if (it.type !== 'series') b.push(['dl', 'rnd', svg('down') + '<span class="lb">Télécharger</span>']);
   if (it.type !== 'series' && resumeOf(it)) b.push(['seen', 'rnd', svg('check') + `<span class="lb">${resumeOf(it).done ? 'Marquer non vu' : 'Marquer comme vu'}</span>`]);
   box.innerHTML = b.map(([k, c, h], i) => `<button class="fbt ${c}" data-b="${k}" ${i ? '' : 'data-first'}>${h}</button>`).join('');
@@ -444,6 +479,7 @@ function ficheButtons(it, keepFocus) {
     if (k === 'resume') { it._startOverride = r.pos - 3; play(it); }
     else if (k === 'start') { it._startOverride = 0; play(it); }
     else if (k === 'play') { const ep = nextEpisode(it); if (ep) { const er = resumeOf(ep); ep._startOverride = er && !er.done && er.pos > 30 ? er.pos - 3 : 0; playEp(ep, it); } }
+    else if (k === 'trailer') { if (trailer) AndroidPlayer.openYoutube(trailer); }
     else if (k === 'fav') { const f = favKey(it); favs.has(f) ? favs.delete(f) : favs.add(f); saveCfg(); ficheButtons(it, true); }
     else if (k === 'dl') { await post('/api/record/start', { name: title(it), url: it.url }); refreshRecs(); status('Téléchargement lancé'); x.querySelector('.lb').textContent = 'Téléchargement lancé ✓'; }
     else if (k === 'seen') { await saveResumeEntry(resumeKey(it), r.done ? -1 : (r.dur || 1), r.dur || 1, title(it)); ficheButtons(it, true); ficheInfo(it, T.vodCache.get(keyOf(it)), T.tmdbCache.get(keyOf(it))); }
@@ -782,6 +818,40 @@ renderHome = function () {
 };
 const _upd = updateAcctCard;
 updateAcctCard = function () { _upd.apply(this, arguments); const a = document.getElementById('tvAcct'), acc = curAcc(); if (a) a.textContent = acc ? (acc.name || acc.user || '') : ''; };
+
+// ---------- ajouter son abonnement avec le téléphone (QR code) ----------
+let qrPoll = 0, qrGot = false;
+T.qr = async () => {
+  const d = $t('#dQr');
+  $t('#qrImg').textContent = '…'; $t('#qrUrl').textContent = ''; $t('#qrState').textContent = 'Préparation…';
+  qrGot = false;
+  if (!d.open) d.showModal();
+  setTimeout(() => d.querySelector('.row button').focus(), 30);
+  let st;
+  try { const r = await fetch('/api/setup/start', { method: 'POST' }); if (!r.ok) throw new Error(await r.text()); st = await r.json(); }
+  catch (e) { $t('#qrState').textContent = '⚠ ' + (e.message || 'Impossible de préparer le QR code.'); return; }
+  const url = (st.urls || [])[0];
+  if (!url) { $t('#qrState').textContent = "⚠ La TV n'est pas connectée à un réseau Wi-Fi ou Ethernet."; return; }
+  const q = qrcode(0, 'M'); q.addData(url); q.make();
+  $t('#qrImg').innerHTML = q.createSvgTag({ cellSize: 6, margin: 0, scalable: true });
+  const sv = $t('#qrImg svg'); if (sv) { sv.style.width = '100%'; sv.style.height = '100%'; }
+  $t('#qrUrl').textContent = url;
+  $t('#qrState').textContent = 'En attente du téléphone…';
+  clearInterval(qrPoll);
+  qrPoll = setInterval(async () => {
+    if (!d.open) return clearInterval(qrPoll);
+    let p; try { p = await (await fetch('/api/setup/poll')).json(); } catch { return; }
+    if (p.opened && !p.account) $t('#qrState').textContent = '✔ Téléphone connecté : remplis le formulaire…';
+    if (p.account) {
+      clearInterval(qrPoll); qrGot = true;
+      const a = p.account, l = { mode: a.mode === 'm3u' ? 'm3u' : 'xt', name: a.name || (a.mode === 'm3u' ? 'Playlist M3U' : a.user), srv: a.srv || '', user: a.user || '', pass: a.pass || '', m3u: a.m3u || '' };
+      l.id = 'a' + Date.now().toString(36);
+      cfg.accounts = [...accounts(), l]; cfg.current = l.id; saveCfg();
+      d.close(); updateAcctCard(); loadPlaylist(l);
+    }
+  }, 1500);
+};
+$t('#dQr').addEventListener('close', () => { clearInterval(qrPoll); if (!qrGot) fetch('/api/setup/stop', { method: 'POST' }).catch(() => {}); });
 
 show('home');
 setTimeout(() => { const a = document.activeElement; if (!a || a === document.body || !document.getElementById('tv').contains(a)) T.restore(); }, 400);
