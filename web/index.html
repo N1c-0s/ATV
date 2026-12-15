@@ -489,6 +489,9 @@
     <textarea id="ua" rows="3"></textarea>
     <div class="row" style="justify-content:flex-start"><button onclick="cfg.userAgent=$('ua').value.trim(); saveCfg(); status('User-Agent enregistré.')">Enregistrer le User-Agent</button>
       <button class="sec winonly" onclick="fetch('/api/openfolder',{method:'POST'})">📁 Ouvrir le dossier des enregistrements</button></div>
+    <label style="margin-top:16px;display:block">Clé TMDB (photos des acteurs et fiches détaillées). Laisse vide pour utiliser celle de TVoilà.</label>
+    <input id="tmdbKey" style="width:100%" placeholder="Clé d'API TMDB (32 caractères)" autocomplete="off">
+    <div class="row" style="justify-content:flex-start"><button onclick="cfg.tmdbKey=$('tmdbKey').value.trim(); saveCfg(); if(window.TVUI) TVUI.tmdbCache.clear(); status('Clé TMDB enregistrée.')">Enregistrer la clé TMDB</button></div>
   </div>
   <div data-sp="about" hidden>
     <div class="about" style="margin-top:14px">
@@ -498,6 +501,7 @@
       <div style="font-size:15px">Créé par <b>N1c-0s</b></div>
       <p style="color:var(--mut);font-size:12.5px;line-height:1.55;max-width:440px;margin:8px 0 0">TVoilà est uniquement un lecteur : il ne fournit, n'héberge ni ne vend aucune chaîne. Tu es responsable des playlists et des abonnements que tu y ajoutes.</p>
       <p style="color:var(--mut2);font-size:11.5px;line-height:1.5;max-width:440px;margin:4px 0 0">Composants libres : hls.js, mpegts.js (Apache 2.0), polices Inter et Space Grotesk (SIL OFL)<span class="winonly">, FFmpeg (LGPL, module audio facultatif)</span><span class="andonly">, Media3/ExoPlayer, OkHttp (Apache 2.0), NanoHTTPD (BSD), décodeur FFmpeg Jellyfin</span>.</p>
+      <p style="color:var(--mut2);font-size:11.5px;line-height:1.5;max-width:440px;margin:4px 0 0">Fiches et photos : <b style="color:#01B4E4">TMDB</b>. Ce produit utilise l'API TMDB mais n'est ni approuvé ni certifié par TMDB.</p>
     </div>
   </div>
   <div class="row"><button onclick="dSettings.close()">Fermer</button></div>
@@ -703,7 +707,7 @@ async function loadXtream(l) {
   data.live = ls.map((x, i) => ({ type: 'live', name: x.name, logo: x.stream_icon, group: L[x.category_id] || 'Autres',
     url: `${s}/live/${xt.u}/${xt.p}/${x.stream_id}.ts`, sid: x.stream_id, order: i, added: +x.added || 0 }));
   data.movie = vs.map((x, i) => ({ type: 'movie', name: x.name, logo: x.stream_icon, group: V[x.category_id] || 'Autres',
-    url: `${s}/movie/${xt.u}/${xt.p}/${x.stream_id}.${x.container_extension || 'mp4'}`,
+    url: `${s}/movie/${xt.u}/${xt.p}/${x.stream_id}.${x.container_extension || 'mp4'}`, vid: x.stream_id,
     order: i, added: +x.added || 0, year: yearOf(x), rating: +(x.rating_5based ? x.rating_5based * 2 : x.rating) || 0 }));
   data.series = ss.map((x, i) => ({ type: 'series', name: x.name, logo: x.cover, group: S[x.category_id] || 'Autres',
     seriesId: x.series_id, episodes: null,
@@ -716,9 +720,11 @@ async function loadEpisodes(sr) {
   if (sr.episodes) return;
   const r = await fetchJSON(xt.api + '&action=get_series_info&series_id=' + sr.seriesId);
   const eps = [];
+  sr.info = r.info || {};
   for (const [season, list] of Object.entries(r.episodes || {}))
     for (const e of list) eps.push({ type: 'episode', season: +season, num: +e.episode_num,
       name: e.title || `Épisode ${e.episode_num}`, logo: e.info?.movie_image || sr.logo, show: sr.name,
+      plot: e.info?.plot || '', dur: e.info?.duration_secs || 0,
       url: `${xt.s}/series/${xt.u}/${xt.p}/${e.id}.${e.container_extension || 'mp4'}` });
   eps.forEach(e => e.parent = sr);
   sr.episodes = eps.sort((a, b) => a.season - b.season || a.num - b.num);
@@ -944,7 +950,7 @@ function queueEpg(sid) {
 async function pumpEpg() {
   while (epgRunning < 3 && epgQueue.length) {
     const sid = epgQueue.shift(); epgRunning++;
-    fetchEpg(sid).then(list => { epg[sid] = { t: Date.now(), list }; })
+    fetchEpg(sid, document.body.classList.contains('tv') ? 10 : 4).then(list => { epg[sid] = { t: Date.now(), list }; })
       .catch(() => { epg[sid] = { t: Date.now(), list: [] }; })
       .finally(() => { epgRunning--; refreshEpgRows(sid); pumpEpg(); });
   }
@@ -1609,6 +1615,7 @@ function updatePinState() { $('pinState').textContent = cfg.pin ? 'Code parental
 let hideCat = 'live', lockCat = 'live';
 function openSettings(tabName) {
   $('ua').value = cfg.userAgent || '';
+  $('tmdbKey').value = cfg.tmdbKey || '';
   updatePinState(); renderHideList(); renderLockList();
   setTab(tabName || 'cats');
   if (!$('dSettings').open) $('dSettings').showModal();
@@ -1766,6 +1773,7 @@ $('searchView').onclick = e => {
 
 // ================= Zapping =================
 function zapList() {
+  if (window.TVUI && TVUI.zap && TVUI.zap.length) return TVUI.zap;
   if (shown.length && shown.some(x => x.type === 'live')) return shown.filter(x => x.type === 'live');
   return data.live.filter(visible);
 }
@@ -1842,13 +1850,14 @@ function askResume(it, startAt, rs) {
 // ================= Menu d'options (appui long, touche Menu, clic droit) =================
 function itemOf(el) {
   if (!el) return null;
+  if (el.dataset.tv !== undefined) return window.TVUI ? TVUI.items[+el.dataset.tv] : null;
   if (el.dataset.h !== undefined) return homeItems[+el.dataset.h];
   if (el.dataset.s !== undefined) return searchItems[+el.dataset.s];
   if (el.dataset.fv !== undefined) return favItems[+el.dataset.fv];
   if (el.dataset.i !== undefined) return shown[+el.dataset.i];
   return null;
 }
-const OPT_SEL = '.ch, .card, .poster';
+const OPT_SEL = '.ch, .card, .poster, .tvt';
 function openOptions(it) {
   if (!it) return;
   const isFav = it.type !== 'episode' && favs.has(favKey(it));
@@ -2015,8 +2024,8 @@ function isShown(el) {
   const r = el.getBoundingClientRect();
   return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden';
 }
-function moveFocus(dir) {
-  const scope = [...document.querySelectorAll('dialog[open]')].pop() || document;
+function moveFocus(dir, zone) {
+  const scope = [...document.querySelectorAll('dialog[open]')].pop() || zone || document;
   const all = [...scope.querySelectorAll(FOCUSABLE)].filter(isShown);
   const cur = document.activeElement;
   if (!cur || cur === document.body || !all.includes(cur)) { (all[0] || {}).focus?.(); return true; }
@@ -2067,7 +2076,11 @@ document.querySelectorAll('dialog').forEach(d => d.addEventListener('close', () 
 
 // ================= Démarrage =================
 if (window.AndroidPlayer) document.body.classList.add('android');
-if (/[?&]tv=1/.test(location.search)) document.body.classList.add('tv');
+if (/[?&]tv=1/.test(location.search)) {
+  document.body.classList.add('tv');
+  document.head.insertAdjacentHTML('beforeend', '<link rel="stylesheet" href="tvui.css">');
+  document.write('<script src="tvui.js"><\/script>');
+}
 setInterval(() => fetch('/api/ping', { method: 'POST' }).catch(() => {}), 20000);
 fetch('/api/ping', { method: 'POST' });
 (async () => {

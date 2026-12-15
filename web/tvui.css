@@ -1,0 +1,201 @@
+/* ============ TVoilà TV : interface grand écran (télécommande) ============
+   Toutes les tailles sont en rem : 1 rem = 1/120 de la largeur de l'écran
+   (16 px sur un écran 1920 px), pour un rendu identique quelle que soit la TV. */
+body.tv #side, body.tv #mainCol { display:none !important; }
+body.tv { background:#0B0E14; }
+#tv { position:fixed; inset:0; display:flex; font-family:Inter, system-ui, sans-serif; font-size:1.4rem; color:#F3F5FA; background:#0B0E14; overflow:hidden; }
+#tv button { color:inherit; background:none; border:0; padding:0; border-radius:0; cursor:pointer; }
+#tv :focus { outline:none; }
+#tv .hd { font-family:'Space Grotesk', Inter, sans-serif; font-weight:700; letter-spacing:-.02em; }
+
+/* ---------- menu replié ---------- */
+#tvRail { position:absolute; z-index:30; top:0; bottom:0; left:0; width:6.5rem; padding:2.5rem 1.1rem; box-sizing:border-box;
+  display:flex; flex-direction:column; gap:.5rem; background:linear-gradient(90deg, rgba(11,14,20,.96) 60%, rgba(11,14,20,0));
+  transition:width .18s ease, background .18s; }
+#tvRail:focus-within { width:21rem; background:#0D1119; box-shadow:2rem 0 4rem rgba(0,0,0,.6); }
+#tvRail .brand { display:flex; align-items:center; gap:1rem; height:3.4rem; padding:0 .6rem; margin-bottom:1.5rem; white-space:nowrap; overflow:hidden; font-size:1.9rem; }
+#tvRail .brand img { width:3rem; height:3rem; border-radius:.8rem; flex:none; }
+#tvRail .brand span { opacity:0; transition:opacity .15s; } #tvRail .brand b { color:#4F9DFF; }
+#tvRail button { display:flex; align-items:center; gap:1.4rem; height:3.6rem; padding:0 1.05rem; border-radius:1.8rem; white-space:nowrap; overflow:hidden;
+  font-size:1.45rem; font-weight:600; color:#AEB6C6; }
+#tvRail button svg { width:2.1rem; height:2.1rem; flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+#tvRail button span { opacity:0; transition:opacity .12s; }
+#tvRail:focus-within span { opacity:1; }
+#tvRail button.on { color:#F3F5FA; }
+#tvRail button.on svg { stroke:#4F9DFF; }
+#tvRail button:focus { background:#F3F5FA; color:#0B0E14; }
+#tvRail button:focus svg { stroke:#0B0E14; }
+#tvRail .sp { flex:1; }
+#tvRail .racct { font-size:1.1rem; color:#8D96AA; padding:0 1rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; opacity:0; }
+#tvRail:focus-within .racct { opacity:1; }
+
+#tvMain { position:absolute; inset:0 0 0 6.5rem; overflow:hidden; }
+.tvscreen { position:absolute; inset:0; display:flex; flex-direction:column; }
+
+/* ---------- grande bannière ---------- */
+.tvhero { position:relative; flex:none; height:28rem; overflow:hidden; }
+.tvhero .bg, .tvhero .bg2 { position:absolute; inset:0; background-size:cover; background-position:center 25%; transition:opacity .35s; }
+.tvhero .bg2 { left:auto; width:62%; }
+.tvhero .bg.poster { left:auto; width:40%; background-size:auto 100%; background-position:right center; background-repeat:no-repeat; }
+.tvhero .bg.logo { left:auto; right:6rem; width:24rem; background-size:contain; background-repeat:no-repeat; background-position:center; opacity:.9; }
+.tvhero .shade { position:absolute; inset:0; background:linear-gradient(90deg, #0B0E14 0%, #0B0E14 30%, rgba(11,14,20,.75) 50%, rgba(11,14,20,.1) 78%),
+  linear-gradient(0deg, #0B0E14 0%, rgba(11,14,20,0) 40%); }
+.tvhero .info { position:absolute; left:3.5rem; top:4rem; width:60rem; display:flex; flex-direction:column; gap:1rem; }
+.tvhero .kick { align-self:flex-start; padding:.35rem .9rem; border-radius:.5rem; background:rgba(255,92,108,.16); color:#FF8A96; font-size:1.15rem; font-weight:600; letter-spacing:.08em; text-transform:uppercase; }
+.tvhero .kick:empty { display:none; }
+.tvhero h1 { margin:0; font-size:4.4rem; line-height:1.05; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.tvmeta { display:flex; align-items:center; flex-wrap:wrap; gap:.6rem 1.1rem; font-size:1.55rem; color:#C9CFDB; }
+.tvmeta .sep { color:#4A5266; }
+.tvmeta .star { color:#FFD27A; }
+.tvmeta .tag { padding:.15rem .6rem; border:.1rem solid #6B7488; border-radius:.4rem; font-size:1.15rem; font-weight:600; color:#E3E7EF; }
+.tvmeta .age { padding:.1rem .6rem; border-radius:.4rem; background:#E3E7EF; color:#0B0E14; font-size:1.2rem; font-weight:700; }
+.tvmeta .live { color:#FF5C6C; font-weight:600; }
+.tvhero p { margin:0; font-size:1.55rem; line-height:1.5; color:#D6DBE5; max-width:52rem;
+  display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+
+/* ---------- rangées ---------- */
+.tvrows { position:relative; flex:1; overflow:hidden; padding:0 0 4rem; }
+.tvrows.full { padding-top:3rem; }
+.tv-row { margin:0 0 .6rem; }
+#tv .tv-row h2 { margin:0 0 .9rem 3.5rem; font-family:'Space Grotesk', Inter, sans-serif; font-size:1.8rem; font-weight:600; color:#E3E7EF; display:flex; align-items:baseline; gap:1rem; }
+.tv-row h2 small { font-family:Inter, sans-serif; font-size:1.2rem; font-weight:400; color:#6B7488; }
+.tv-items { display:flex; gap:1.4rem; overflow:hidden; padding:.9rem 3.5rem 2.4rem; scroll-behavior:smooth; }
+
+.tvt { flex:none; display:flex; flex-direction:column; gap:.7rem; text-align:left; transition:transform .14s ease; transform-origin:center top; }
+.tvt .im { position:relative; display:block; border-radius:1rem; background:#161C28 center/cover no-repeat; overflow:hidden; box-shadow:0 .4rem 1.2rem rgba(0,0,0,.35); }
+.tvt .im .ph { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; padding:1rem; text-align:center;
+  font-family:'Space Grotesk', Inter, sans-serif; font-weight:600; font-size:1.5rem; color:#8D96AA; line-height:1.2; }
+.tvt .t { font-size:1.3rem; font-weight:600; color:#C9CFDB; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.tvt .s { font-size:1.1rem; color:#8D96AA; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:-.4rem; }
+.tvt .bar { position:absolute; left:0; right:0; bottom:0; height:.4rem; background:rgba(255,255,255,.2); }
+.tvt .bar i { display:block; height:100%; background:#FF5C6C; }
+.tvt .rt { position:absolute; top:.6rem; left:.6rem; padding:.15rem .5rem; border-radius:.4rem; background:rgba(11,14,20,.8); color:#FFD27A; font-size:1.05rem; font-weight:600; }
+.tvt .ck { position:absolute; top:.6rem; right:.6rem; width:2.2rem; height:2.2rem; border-radius:50%; background:rgba(11,14,20,.8); color:#7FE0A8; display:flex; align-items:center; justify-content:center; font-size:1.2rem; font-weight:700; }
+.tvt .fv { position:absolute; top:.5rem; right:.6rem; color:#FFD27A; font-size:1.5rem; text-shadow:0 0 .4rem rgba(0,0,0,.8); }
+.tvt:focus { transform:scale(1.08); }
+.tvt:focus .im { box-shadow:0 0 0 .3rem #0B0E14, 0 0 0 .6rem #F3F5FA, 0 1.2rem 2.5rem rgba(0,0,0,.6); }
+.tvt:focus .t { color:#fff; }
+
+.tvp { width:12.6rem; } .tvp .im { width:12.6rem; height:18.9rem; }
+.tvw { width:22rem; } .tvw .im { width:22rem; height:12.4rem; }
+.tvl { width:17rem; } .tvl .im { width:17rem; height:9.6rem; background-color:#1A2130; background-size:62% auto; background-position:center; }
+.tvk { width:17rem; } .tvk .im { width:17rem; height:9.6rem; display:flex; align-items:center; justify-content:center; background:#1A2130; font-size:1.4rem; color:#C9CFDB; text-align:center; }
+
+.tvempty { margin:6rem 3.5rem; max-width:60rem; font-size:1.6rem; line-height:1.6; color:#AEB6C6; }
+.tvempty h1 { font-size:3.4rem; color:#F3F5FA; margin:0 0 1rem; }
+.tvbtn { display:inline-flex; align-items:center; gap:1rem; height:4.6rem; padding:0 2.2rem; margin:2rem 1rem 0 0; border-radius:2.3rem !important;
+  background:rgba(255,255,255,.1) !important; font-size:1.5rem; font-weight:600 !important; transition:transform .12s; }
+.tvbtn.pri { background:#4F9DFF !important; color:#0B0E14 !important; }
+.tvbtn:focus { transform:scale(1.06); box-shadow:0 0 0 .25rem #0B0E14, 0 0 0 .5rem #F3F5FA; }
+
+/* ---------- fiche film / série ---------- */
+.tvfiche .fbg { position:absolute; inset:0; background:#0B0E14 center/cover no-repeat; }
+.tvfiche .fbg.poster { left:auto; width:42%; background-size:auto 100%; background-position:right top; }
+.tvfiche .fshade { position:absolute; inset:0; background:linear-gradient(90deg, #0B0E14 0%, #0B0E14 34%, rgba(11,14,20,.78) 52%, rgba(11,14,20,0) 80%),
+  linear-gradient(0deg, #0B0E14 0%, rgba(11,14,20,0) 45%); }
+.tvfiche.series .fshade { background:linear-gradient(90deg, #0B0E14 0%, #0B0E14 32%, rgba(11,14,20,.72) 52%, rgba(11,14,20,0) 80%),
+  linear-gradient(0deg, #0B0E14 0%, #0B0E14 42%, rgba(11,14,20,0) 68%); }
+.tvfiche .fwrap { position:absolute; left:3.5rem; right:3.5rem; top:3.2rem; bottom:2rem; display:flex; flex-direction:column; gap:1.15rem; }
+.tvfiche .crumb { font-family:'Space Grotesk', Inter, sans-serif; font-size:1.5rem; font-weight:500; color:#6B7488; margin-bottom:.6rem; }
+.tvfiche .crumb b { color:#F3F5FA; font-weight:600; } .tvfiche .crumb b i { color:#4F9DFF; font-style:normal; }
+.tvfiche h1 { margin:0; font-size:5.2rem; line-height:1.03; max-width:66rem; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.tvfiche.series h1 { font-size:4.6rem; -webkit-line-clamp:1; }
+.tvfiche .tagl { margin:0; font-size:1.65rem; font-style:italic; color:#E7C9B8; }
+.tvfiche .tagl:empty { display:none; }
+.tvfiche .plot { margin:0; padding:.2rem .4rem; margin-left:-.4rem; border-radius:.6rem; font-size:1.62rem; line-height:1.55; color:#D6DBE5; max-width:54rem;
+  display:-webkit-box; -webkit-line-clamp:4; -webkit-box-orient:vertical; overflow:hidden; text-align:left; }
+.tvfiche.series .plot { -webkit-line-clamp:2; }
+.tvfiche .plot:focus { background:rgba(255,255,255,.08); box-shadow:0 0 0 .25rem #F3F5FA; }
+.tvfiche .plot .more { color:#4F9DFF; font-weight:600; }
+.tvfiche .cred { font-size:1.3rem; line-height:1.6; color:#8D96AA; } .tvfiche .cred b { color:#C9CFDB; font-weight:400; }
+.tvfiche .cred:empty { display:none; }
+.tvfiche .pg { display:flex; align-items:center; gap:1.2rem; font-size:1.3rem; color:#C9CFDB; }
+.tvfiche .pg .tr { width:26rem; height:.4rem; border-radius:.2rem; background:rgba(255,255,255,.18); }
+.tvfiche .pg .tr i { display:block; height:100%; border-radius:.2rem; background:#FF5C6C; }
+.tvfiche .fbtns.tv-row { margin:.4rem 0 0; }
+.tvfiche .fbtns .tv-items { padding:.8rem .6rem 2.4rem; margin-left:-.6rem; gap:1.4rem; align-items:flex-start; overflow:visible; }
+.fbt { position:relative; flex:none; height:5rem; display:flex; align-items:center; justify-content:center; gap:1rem; border-radius:2.5rem !important;
+  transition:transform .12s; font-size:1.65rem; font-weight:600 !important; }
+.fbt.pri { padding:0 2.4rem 0 2rem !important; background:#4F9DFF !important; color:#0B0E14 !important; }
+.fbt.rnd { width:5rem; border:.12rem solid rgba(255,255,255,.22) !important; background:rgba(255,255,255,.08) !important; }
+.fbt.rnd.gold { border-color:rgba(255,210,122,.55) !important; background:rgba(255,210,122,.14) !important; }
+.fbt svg { width:2rem; height:2rem; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.fbt.pri svg { fill:#0B0E14; stroke:none; }
+.fbt.gold svg { fill:#FFD27A; stroke:#FFD27A; }
+.fbt .lb { position:absolute; top:5.7rem; left:50%; transform:translateX(-50%); white-space:nowrap; font-size:1.1rem; font-weight:500; color:#C9CFDB; opacity:0; transition:opacity .12s; }
+.fbt:focus { transform:scale(1.07); box-shadow:0 0 0 .25rem #0B0E14, 0 0 0 .5rem #F3F5FA, 0 1rem 2.4rem rgba(79,157,255,.25); }
+.fbt:focus .lb { opacity:1; }
+.tvfiche .castsec h3 { margin:0 0 1rem; font-family:'Space Grotesk', Inter, sans-serif; font-size:1.75rem; font-weight:600; }
+.tvfiche .cast { display:flex; gap:2.2rem; }
+.tvfiche .cast div { width:8.6rem; display:flex; flex-direction:column; align-items:center; gap:.4rem; text-align:center; }
+.tvfiche .cast .ph { width:6.8rem; height:6.8rem; border-radius:50%; background:#2A3247 center 20%/cover no-repeat; margin-bottom:.3rem;
+  display:flex; align-items:center; justify-content:center; font-family:'Space Grotesk', Inter, sans-serif; font-size:2rem; color:#8D96AA; }
+.tvfiche .cast b { font-size:1.2rem; font-weight:600; line-height:1.2; } .tvfiche .cast small { font-size:1.05rem; color:#8D96AA; line-height:1.2; }
+.tvfiche .tmdbm { position:absolute; right:3.5rem; bottom:2rem; display:flex; align-items:center; gap:.7rem; font-size:1.05rem; color:#6B7488; }
+.tvfiche .tmdbm i { font-style:normal; padding:.15rem .6rem; border-radius:.4rem; background:#0D253F; color:#01B4E4; font-weight:700; letter-spacing:.04em; }
+.tvfiche .seas .tv-items { padding:.4rem .6rem .6rem; margin-left:-.6rem; gap:2.6rem; overflow:visible; }
+.sbt { flex:none; padding:.3rem .2rem .6rem !important; font-family:'Space Grotesk', Inter, sans-serif; font-size:1.75rem; font-weight:600 !important; color:#6B7488 !important;
+  border-bottom:.25rem solid transparent !important; border-radius:0 !important; }
+.sbt.on { color:#F3F5FA !important; border-bottom-color:#4F9DFF !important; }
+.sbt:focus { color:#fff !important; background:rgba(255,255,255,.1) !important; border-radius:.5rem .5rem 0 0 !important; }
+.tvfiche .eps .tv-items { padding:1.2rem 2rem 2rem; margin:0 -2rem; gap:2rem; }
+.tve { width:24rem; } .tve .im { width:24rem; height:13.5rem; }
+.tve .t { font-size:1.45rem; color:#F3F5FA; display:flex; justify-content:space-between; gap:1rem; }
+.tve .t small { font-size:1.2rem; color:#8D96AA; font-weight:400; flex:none; }
+.tve .d { font-size:1.2rem; line-height:1.45; color:#A9B1C2; white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; margin-top:-.3rem; }
+.tvhint { position:absolute; left:3.5rem; bottom:1.6rem; display:flex; gap:2.4rem; font-size:1.2rem; color:#8D96AA; }
+.tvhint b { color:#E3E7EF; }
+
+/* ---------- guide TV ---------- */
+.lvband { position:relative; flex:none; height:15rem; display:flex; align-items:center; gap:2.6rem; padding:0 3.5rem; background:linear-gradient(180deg, #121826, #0B0E14); }
+.lvband .lg { width:15rem; height:8.5rem; flex:none; border-radius:1rem; background:#1A2130 center/62% auto no-repeat; display:flex; align-items:center; justify-content:center; font-size:2rem; color:#6B7488; }
+.lvband .tx { min-width:0; flex:1; display:flex; flex-direction:column; gap:.55rem; }
+.lvband .chn { font-size:1.3rem; color:#8D96AA; font-weight:600; letter-spacing:.04em; text-transform:uppercase; }
+.lvband h1 { margin:0; font-size:2.9rem; line-height:1.1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.lvband p { margin:0; font-size:1.35rem; line-height:1.45; color:#AEB6C6; max-width:70rem; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.lvband .tr { width:20rem; height:.4rem; border-radius:.2rem; background:rgba(255,255,255,.15); } .lvband .tr i { display:block; height:100%; background:#FF5C6C; border-radius:.2rem; }
+.lvbody { flex:1; display:flex; min-height:0; }
+.lvgroups { flex:none; width:20rem; padding:1rem 1rem 3rem 2.4rem; overflow:hidden; display:flex; flex-direction:column; gap:.3rem; border-right:.1rem solid #1E2532; }
+.lvg { flex:none; text-align:left !important; padding:.9rem 1.2rem !important; border-radius:.8rem !important; font-size:1.35rem; color:#8D96AA !important;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.lvg.on { color:#F3F5FA !important; background:rgba(79,157,255,.14) !important; }
+.lvg:focus { background:#F3F5FA !important; color:#0B0E14 !important; }
+.lvgrid { flex:1; min-width:0; display:flex; flex-direction:column; }
+.lvtimes { position:relative; flex:none; height:3.2rem; margin-left:24rem; overflow:hidden; font-size:1.2rem; color:#8D96AA; border-bottom:.1rem solid #1E2532; }
+.lvtimes span { position:absolute; top:.9rem; padding-left:.6rem; border-left:.1rem solid #2C3647; height:2.3rem; }
+.lvrows { position:relative; flex:1; overflow:hidden; }
+.lvrow { position:relative; display:flex; height:6.6rem; border-bottom:.1rem solid #161C28; }
+.lvch.tvt { flex-direction:row; transform:none !important; }
+.lvch { position:relative; flex:none; width:24rem; display:flex; align-items:center; gap:1.2rem; padding:0 1.2rem !important; text-align:left; }
+.lvch .lg { width:6.4rem; height:4.2rem; flex:none; border-radius:.6rem; background:#1A2130 center/80% auto no-repeat; display:flex; align-items:center; justify-content:center; font-size:1.1rem; color:#6B7488; }
+.lvch .nm { min-width:0; font-size:1.35rem; font-weight:600; color:#C9CFDB; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.lvch .nm small { display:block; font-size:1.05rem; color:#6B7488; font-weight:400; margin-top:.2rem; }
+.lvch .fv { position:absolute; right:.8rem; top:.5rem; color:#FFD27A; font-size:1.1rem; }
+.lvch:focus { background:#F3F5FA !important; border-radius:.8rem !important; } .lvch:focus .nm, .lvch:focus .nm small { color:#0B0E14; }
+.lvtl { position:relative; flex:1; overflow:hidden; }
+.lvp { position:absolute; top:.6rem; bottom:.6rem; box-sizing:border-box; padding:.6rem .9rem; border-radius:.6rem; background:#151B27; border:.1rem solid #1E2532; overflow:hidden; }
+.lvp b { display:block; font-size:1.25rem; font-weight:600; color:#C9CFDB; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.lvp small { display:block; font-size:1.05rem; color:#6B7488; margin-top:.2rem; white-space:nowrap; }
+.lvp.now { background:#1A2540; border-color:#2B3D63; } .lvp.now b { color:#F3F5FA; }
+.lvrow:has(.lvch:focus) .lvp.now { background:#26406E; border-color:#4F9DFF; }
+.lvp.none { background:transparent; border-style:dashed; } .lvp.none b { color:#4A5266; font-weight:400; }
+.lvnow { position:absolute; top:0; bottom:0; width:.2rem; background:#FF5C6C; z-index:2; pointer-events:none; }
+
+/* ---------- recherche ---------- */
+.tvsearch { flex-direction:row !important; }
+.tvkb { flex:none; width:33rem; padding:3rem 2rem 2rem 3.5rem; display:flex; flex-direction:column; gap:1.6rem; }
+.tvkb .q { height:4.6rem; display:flex; align-items:center; padding:0 1.4rem; border-radius:1rem; background:#161C28; font-size:1.8rem; color:#F3F5FA; overflow:hidden; white-space:nowrap; }
+.tvkb .q:empty::before { content:'Tape un nom…'; color:#6B7488; }
+.tvkb .keys { display:grid; grid-template-columns:repeat(6, minmax(0, 1fr)); gap:.6rem; }
+.kk { height:4.2rem; border-radius:.8rem !important; background:#161C28 !important; font-size:1.6rem; font-weight:600 !important; color:#C9CFDB !important; }
+.kk.w2 { grid-column:span 2; } .kk.w3 { grid-column:span 3; }
+.kk:focus { background:#F3F5FA !important; color:#0B0E14 !important; transform:scale(1.06); }
+.tvsearch .tvrows { padding-top:2.4rem; }
+#tv .tvsearch .tv-row h2 { margin-left:1.5rem; } .tvsearch .tv-items { padding-left:1.5rem; }
+
+/* ---------- vues reprises de l'interface classique (enregistrements) ---------- */
+#tvMain #recView { display:flex !important; position:absolute; inset:0; overflow:auto; padding:3rem 3.5rem; font-size:1.4rem; }
+
+/* ---------- fenêtres ---------- */
+body.tv dialog { font-size:max(15px, 1.25rem); }
+.tvtext { font-size:1.5rem !important; line-height:1.6; max-height:60vh; overflow:auto; color:#D6DBE5; white-space:pre-line; }
