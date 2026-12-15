@@ -160,7 +160,7 @@ body.tv { background:#0B0E14; }
 .lvband p { margin:0; font-size:1.35rem; line-height:1.45; color:#AEB6C6; max-width:70rem; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
 .lvband .tr { width:20rem; height:.4rem; border-radius:.2rem; background:rgba(255,255,255,.15); } .lvband .tr i { display:block; height:100%; background:#FF5C6C; border-radius:.2rem; }
 .lvbody { flex:1; display:flex; min-height:0; }
-.lvgroups { flex:none; width:20rem; padding:1rem 1rem 3rem 2.4rem; overflow:hidden; display:flex; flex-direction:column; gap:.3rem; border-right:.1rem solid #1E2532; }
+.lvgroups { position:relative; flex:none; width:20rem; padding:1rem 1rem 3rem 2.4rem; overflow:hidden; display:flex; flex-direction:column; gap:.3rem; border-right:.1rem solid #1E2532; }
 .lvg { flex:none; text-align:left !important; padding:.9rem 1.2rem !important; border-radius:.8rem !important; font-size:1.35rem; color:#8D96AA !important;
   white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .lvg.on { color:#F3F5FA !important; background:rgba(79,157,255,.14) !important; }
@@ -209,7 +209,7 @@ body.tv dialog { font-size:max(15px, 1.25rem); }
 .tvcat .tvhero { height:24rem; }
 .tvcat .tvhero .info { top:3rem; }
 .cgbody { flex:1; display:flex; min-height:0; }
-.cgcol { flex:none; width:21rem; padding:.6rem 1rem 3rem 2.4rem; overflow:hidden; display:flex; flex-direction:column; gap:.2rem; border-right:.1rem solid #1E2532; }
+.cgcol { position:relative; flex:none; width:21rem; padding:.6rem 1rem 3rem 2.4rem; overflow:hidden; display:flex; flex-direction:column; gap:.2rem; border-right:.1rem solid #1E2532; }
 .cglab { flex:none; font-size:1rem; font-weight:600; letter-spacing:.08em; color:#6B7488; padding:.5rem 1.2rem .3rem; }
 .cgsep { flex:none; height:.1rem; background:#1E2532; margin:.6rem 1.2rem; }
 .cghint { flex:none; margin-top:1rem; padding:0 1.2rem; font-size:1rem; color:#4A5266; line-height:1.4; }
