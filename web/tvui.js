@@ -272,6 +272,7 @@ function saveFocus() {
   const a = document.activeElement;
   if (!a || !main.contains(a)) return T.lastMain || null;
   const row = a.closest('.tv-row');
+  if (a.closest('#tvGrid')) return { k: a.dataset.k || '', row: -1, idx: [...a.parentNode.children].indexOf(a), grid: true };
   return { k: a.dataset.k || a.dataset.go || a.dataset.g || a.dataset.ch || '', row: row ? +row.dataset.row : -1, idx: row ? [...a.parentNode.children].indexOf(a) : -1 };
 }
 function restoreFocus(f) {
@@ -284,6 +285,7 @@ function restoreFocus(f) {
         growRows(box, f.row + 1);
         const r = box.querySelector(`.tv-row[data-row="${f.row}"]`); if (r) growItems(r, f.idx + 1);
       }
+      if (f.grid && $t('#tvGrid')) { while (grid.shown <= f.idx && grid.cat && grid.shown < grid.cat.items.length) growGrid(GRID_STEP); }
       el = $$('[data-k],[data-ch],[data-g]', main).find(x => (x.dataset.k || x.dataset.ch || x.dataset.g) === f.k) || null;
       if (!el && box && f.row >= 0) { const r = box.querySelector(`.tv-row[data-row="${f.row}"]`); if (r) el = r.querySelector('.tv-items').children[Math.max(0, Math.min(f.idx, r.querySelector('.tv-items').children.length - 1))]; }
     }
@@ -329,21 +331,91 @@ screens.home = () => {
 };
 
 // ----- Films / Séries : une rangée par catégorie -----
-function catalog(c) {
-  const rows = [];
-  const res = resumeItems(c); if (res.length) rows.push({ id: c + 'res', title: 'Reprendre', kind: 'wide', items: res });
-  const fv = data[c].filter(x => favs.has(favKey(x)) && visible(x)); if (fv.length) rows.push({ id: c + 'fav', title: 'Mes favoris', kind: 'poster', items: fv });
-  const rc = recent(c); if (rc.length && rc.some(x => x.added)) rows.push({ id: c + 'new', title: 'Ajoutés récemment', kind: 'poster', items: rc });
+// Films / Séries : catégories à gauche (épinglées en premier), grille d'affiches à droite
+T.catSel = { movie: null, series: null };
+const COLS = 7, GRID_STEP = 42;
+let grid = { c: null, cat: null, shown: 0 };
+function catList(c) {
+  const pins = ((cfg.pinned || {})[c] || []);
+  const byAdded = (a, b) => (b.added || 0) - (a.added || 0) || a.order - b.order;
   const groups = new Map();
   for (const it of data[c]) { if (isHidden(c, it.group)) continue; if (!groups.has(it.group)) groups.set(it.group, []); groups.get(it.group).push(it); }
-  const byAdded = (a, b) => (b.added || 0) - (a.added || 0) || a.order - b.order;
-  for (const [g, list] of groups) {
-    if (isLocked(c, g) && !unlocked.has(c + '|' + g)) rows.push({ id: c + 'g' + g, title: '🔒 ' + g, kind: 'lock', items: [{ name: g, type: c }], c, g });
-    else rows.push({ id: c + 'g' + g, title: g, sub: list.length + (c === 'movie' ? ' films' : ' séries'), kind: 'poster', items: list.sort(byAdded) });
+  const mk = (g, list) => isLocked(c, g) && !unlocked.has(c + '|' + g)
+    ? { id: 'g:' + g, title: g, g, lock: true, items: [], n: list.length }
+    : { id: 'g:' + g, title: g, g, items: list.sort(byAdded), n: list.length, pinned: pins.includes(g) };
+  const pinned = pins.filter(g => groups.has(g)).map(g => mk(g, groups.get(g)));
+  const specials = [];
+  const res = resumeItems(c); if (res.length) specials.push({ id: 'res', title: 'Reprendre', icon: '⏯', items: res, n: res.length, resume: true });
+  const fv = data[c].filter(x => favs.has(favKey(x)) && visible(x)); if (fv.length) specials.push({ id: 'fav', title: 'Mes favoris', icon: '★', items: fv, n: fv.length });
+  const rc = recent(c); if (rc.length && rc.some(x => x.added)) specials.push({ id: 'new', title: 'Ajoutés récemment', icon: '✦', items: rc, n: rc.length });
+  const others = [...groups.keys()].filter(g => !pins.includes(g)).map(g => mk(g, groups.get(g)));
+  return { pinned, specials, others };
+}
+function catalog(c) {
+  const L = catList(c), all = [...L.pinned, ...L.specials, ...L.others];
+  if (!all.length) { main.innerHTML = `<div class="tvscreen"><div class="tvempty">${data[c].length ? 'Toutes les catégories sont masquées (Réglages).' : 'Rien dans cette catégorie.'}</div></div>`; return; }
+  const sel = all.find(x => x.id === T.catSel[c]) || L.pinned[0] || L.specials.find(x => x.id === 'new') || all[0];
+  T.catSel[c] = sel.id; T.catAll = all;
+  const btn = x => `<button class="cg ${x === sel ? 'on' : ''}" ${x === sel ? 'data-first' : ''} data-cg="${esc(x.id)}" data-g="cat|${esc(x.id)}">${x.pinned ? '<i class="pin">📌</i>' : x.lock ? '<i>🔒</i>' : x.icon ? `<i>${x.icon}</i>` : ''}<span class="n">${esc(x.title)}</span><small>${x.n}</small></button>`;
+  main.innerHTML = `<div class="tvscreen tvcat">${heroHtml()}<div class="cgbody">
+    <div class="cgcol" id="cgCol">
+      ${L.pinned.length ? `<div class="cglab">ÉPINGLÉES</div>${L.pinned.map(btn).join('')}<div class="cgsep"></div>` : ''}
+      ${L.specials.map(btn).join('')}${L.specials.length ? '<div class="cgsep"></div>' : ''}
+      ${L.others.map(btn).join('')}
+      <div class="cghint">Appui long sur OK : épingler une catégorie</div>
+    </div>
+    <div class="cggrid"><div class="cghead" id="cgHead"></div><div class="gwrap" id="gWrap"><div class="tvgrid" id="tvGrid"></div></div></div>
+  </div><div class="tvtoast" id="tvToast"></div></div>`;
+  $t('#cgCol').onclick = e => { const b = e.target.closest('.cg'); if (b) enterCat(b); };
+  $t('#cgCol').addEventListener('focusin', e => { const b = e.target.closest('.cg'); if (!b) return; clearTimeout(catalog.t); catalog.t = setTimeout(() => pickCat(c, b.dataset.cg), 300); });
+  drawGrid(c, sel);
+}
+function pickCat(c, id) {
+  if (T.catSel[c] === id && grid.cat && grid.cat.id === id) return;
+  const x = (T.catAll || []).find(y => y.id === id); if (!x) return;
+  T.catSel[c] = id;
+  $$('#cgCol .cg').forEach(b => b.classList.toggle('on', b.dataset.cg === id));
+  drawGrid(c, x);
+}
+async function enterCat(b) {
+  const c = T.screen.name; clearTimeout(catalog.t);
+  const x = (T.catAll || []).find(y => y.id === b.dataset.cg); if (!x) return;
+  if (x.lock) {
+    if (!(await checkPin('Cette catégorie est verrouillée.'))) return;
+    unlocked.add(c + '|' + x.g); T.catSel[c] = x.id; show(c, null, false, { k: 'cat|' + x.id, row: -1, idx: -1 });
+    setTimeout(() => { const t = $t('#tvGrid .tvt'); if (t) focusEl(t); }, 60);
+    return;
   }
-  main.innerHTML = `<div class="tvscreen">${heroHtml()}<div class="tvrows"></div></div>`;
-  mountRows(main.querySelector('.tvrows'), rows);
-  if (!rows.length) main.querySelector('.tvrows').innerHTML = `<div class="tvempty">${data[c].length ? 'Toutes les catégories sont masquées (Réglages).' : 'Rien dans cette catégorie.'}</div>`;
+  pickCat(c, x.id);
+  const t = $t('#tvGrid .tvt'); if (t) focusEl(t);
+}
+function drawGrid(c, x) {
+  grid = { c, cat: x, shown: 0 };
+  $t('#cgHead').innerHTML = `<b>${esc(x.title)}</b><small>${x.lock ? 'catégorie verrouillée' : x.n + (c === 'movie' ? ' film' : ' série') + (x.n > 1 ? 's' : '') + (x.id.startsWith('g:') || x.id === 'new' ? " · triés par date d'ajout" : '')}</small>`;
+  $t('#gWrap').scrollTop = 0;
+  $t('#tvGrid').innerHTML = x.lock ? `<button class="tvt tvk" data-lock="${esc(c + '|' + x.g)}" data-k="lock|${esc(x.g)}"><span class="im">🔒 OK pour ouvrir<br>avec le code parental</span><span class="t">${esc(x.g)}</span></button>` : '';
+  if (!x.lock) { growGrid(GRID_STEP); const a = document.activeElement; if (x.items[0] && !(a && a.closest && a.closest('#tvGrid'))) setHero(x.items[0]); }
+}
+function growGrid(n) {
+  const box = $t('#tvGrid'); if (!box || !grid.cat) return;
+  const to = Math.min(grid.cat.items.length, grid.shown + n);
+  box.insertAdjacentHTML('beforeend', grid.cat.items.slice(grid.shown, to).map(it => tile(it, 'poster', 'grid' + grid.cat.id).replace('class="tvt tvp"', `class="tvt tvp" ${grid.cat.resume ? 'data-resume="1"' : ''}`)).join(''));
+  grid.shown = to;
+}
+function togglePin(b) {
+  const c = T.screen.name, id = b.dataset.cg || '';
+  if (!id.startsWith('g:')) return toast('Seules les catégories du fournisseur peuvent être épinglées');
+  const g = id.slice(2);
+  cfg.pinned = cfg.pinned || {}; const l = cfg.pinned[c] = (cfg.pinned[c] || []).filter(x => x !== g);
+  const was = ((T.catAll || []).find(y => y.id === id) || {}).pinned;
+  if (!was) l.unshift(g);
+  saveCfg();
+  show(c, null, false, { k: 'cat|' + id, row: -1, idx: -1 });
+  setTimeout(() => toast(was ? '« ' + g + ' » n\'est plus épinglée' : '📌 « ' + g + ' » épinglée en haut de la liste'), 50);
+}
+function toast(m) {
+  const t = $t('#tvToast'); if (!t) return;
+  t.textContent = m; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2600);
 }
 screens.movie = () => catalog('movie');
 screens.series = () => catalog('series');
@@ -497,7 +569,7 @@ function ficheSeasons(sr) {
   const cur = (nextEpisode(sr) || eps[0]).season;
   box.innerHTML = seas.map(s => `<button class="sbt ${s === cur ? 'on' : ''}" data-season="${s}">Saison ${s}</button>`).join('');
   box.onclick = e => { const b = e.target.closest('[data-season]'); if (b) pickSeason(sr, +b.dataset.season, true); };
-  box.onfocusin = e => { const b = e.target.closest('[data-season]'); if (!b) return; clearTimeout(box._t); box._t = setTimeout(() => pickSeason(sr, +b.dataset.season), 250); };
+  box.addEventListener('focusin', e => { const b = e.target.closest('[data-season]'); if (!b) return; clearTimeout(box._t); box._t = setTimeout(() => pickSeason(sr, +b.dataset.season), 250); });
   pickSeason(sr, cur);
 }
 function pickSeason(sr, s, focus) {
@@ -543,9 +615,9 @@ screens.live = arg => {
     <div class="lvbody"><div class="lvgroups" id="lvG">${gs.map(([k, t]) => `<button class="lvg ${k === lv.group ? 'on' : ''}" data-g="${esc(k)}">${esc(t)}</button>`).join('')}</div>
       <div class="lvgrid"><div class="lvtimes" id="lvTimes"></div><div class="lvrows" id="lvRows"></div></div></div></div>`;
   $t('#lvG').onclick = e => { const b = e.target.closest('[data-g]'); if (b) pickGroup(b.dataset.g, true); };
-  $t('#lvG').onfocusin = e => { const b = e.target.closest('[data-g]'); if (!b) return; clearTimeout(pickGroup.t); pickGroup.t = setTimeout(() => pickGroup(b.dataset.g), 300); };
+  $t('#lvG').addEventListener('focusin', e => { const b = e.target.closest('[data-g]'); if (!b) return; clearTimeout(pickGroup.t); pickGroup.t = setTimeout(() => pickGroup(b.dataset.g), 300); });
   $t('#lvRows').onclick = e => { const b = e.target.closest('.lvch'); if (!b) return; const it = T.items[+b.dataset.tv]; T.zap = lv.list.slice(); play(it); };
-  $t('#lvRows').onfocusin = e => { const b = e.target.closest('.lvch'); if (b) liveBand(T.items[+b.dataset.tv]); };
+  $t('#lvRows').addEventListener('focusin', e => { const b = e.target.closest('.lvch'); if (b) liveBand(T.items[+b.dataset.tv]); });
   drawLive();
 };
 async function pickGroup(g, enter) {
@@ -689,6 +761,14 @@ function focusEl(el) {
   if (row && box) box.scrollTop = Math.max(0, row.offsetTop - 6);
   const eps = el.closest('#fEps'); if (eps) eps.dataset.last = [...eps.children].indexOf(el);
   const lr = el.closest('.lvrow'); if (lr) { const rows = $t('#lvRows'); const top = lr.offsetTop, h = lr.offsetHeight; if (top < rows.scrollTop + h) rows.scrollTop = Math.max(0, top - h); else if (top + h > rows.scrollTop + rows.clientHeight - h) rows.scrollTop = top + 2 * h - rows.clientHeight; }
+  const gt = el.closest('#tvGrid > .tvt');
+  if (gt) {
+    const w = $t('#gWrap'), top = gt.offsetTop, h = gt.offsetHeight;
+    if (top - w.scrollTop > w.clientHeight - h - 20) w.scrollTop = top - w.clientHeight + h + 40;
+    else if (top < w.scrollTop + 10) w.scrollTop = Math.max(0, top - 20);
+    const i = [...gt.parentNode.children].indexOf(gt); if (i > grid.shown - 2 * COLS) growGrid(GRID_STEP);
+  }
+  const cg = el.closest('.cg'); if (cg) { const col = $t('#cgCol'); if (cg.offsetTop < col.scrollTop + 60) col.scrollTop = Math.max(0, cg.offsetTop - 60); else if (cg.offsetTop + cg.offsetHeight > col.scrollTop + col.clientHeight - 60) col.scrollTop = cg.offsetTop + cg.offsetHeight - col.clientHeight + 60; }
   const lg = el.closest('.lvg'); if (lg) { const g = $t('#lvG'); if (lg.offsetTop < g.scrollTop + 40) g.scrollTop = lg.offsetTop - 40; else if (lg.offsetTop + lg.offsetHeight > g.scrollTop + g.clientHeight - 40) g.scrollTop = lg.offsetTop + lg.offsetHeight - g.clientHeight + 40; }
   if (main.contains(el)) T.lastMain = saveFocus();
   if (el.dataset.tv !== undefined && main.querySelector('.tvhero')) setHero(T.items[+el.dataset.tv]);
@@ -714,6 +794,28 @@ function nav(dir, el) {
     if (dir === 'ArrowDown' && bs[i + 1]) bs[i + 1].focus();
     else if (dir === 'ArrowUp' && bs[i - 1]) bs[i - 1].focus();
     else if (dir === 'ArrowRight') T.restore();
+    return;
+  }
+  // Films / Séries : colonne de catégories et grille
+  if (el.classList.contains('cg')) {
+    const bs = $$('#cgCol .cg'), i = bs.indexOf(el);
+    if (dir === 'ArrowDown' && bs[i + 1]) focusEl(bs[i + 1]);
+    else if (dir === 'ArrowUp' && bs[i - 1]) focusEl(bs[i - 1]);
+    else if (dir === 'ArrowRight') enterCat(el);
+    else if (dir === 'ArrowLeft') toRail();
+    return;
+  }
+  if (el.closest('#tvGrid')) {
+    const ts = [...$t('#tvGrid').children], i = ts.indexOf(el);
+    if (dir === 'ArrowLeft') { if (i % COLS === 0) focusEl($t('#cgCol .cg.on') || $t('#cgCol .cg')); else focusEl(ts[i - 1]); }
+    else if (dir === 'ArrowRight') { if (i % COLS < COLS - 1 && ts[i + 1]) focusEl(ts[i + 1]); }
+    else if (dir === 'ArrowUp') { if (ts[i - COLS]) focusEl(ts[i - COLS]); }
+    else if (dir === 'ArrowDown') {
+      if (i + COLS >= ts.length && grid.shown < (grid.cat ? grid.cat.items.length : 0)) growGrid(GRID_STEP);
+      const t2 = [...$t('#tvGrid').children];
+      if (t2[i + COLS]) focusEl(t2[i + COLS]);
+      else if (Math.floor((t2.length - 1) / COLS) > Math.floor(i / COLS)) focusEl(t2[t2.length - 1]);
+    }
     return;
   }
   // guide TV
@@ -761,6 +863,22 @@ function toRail() {
   (rail.querySelector('button.on') || rail.querySelector('button')).focus();
 }
 const ARROWS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
+let cgDown = null;
+document.addEventListener('keydown', e => {
+  const el = document.activeElement;
+  if (e.key !== 'Enter' || !el || !el.classList || !el.classList.contains('cg') || document.querySelector('dialog[open]')) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  if (cgDown) return;
+  cgDown = { el, t: setTimeout(() => { if (cgDown) { cgDown.long = true; togglePin(el); } }, 650) };
+}, true);
+document.addEventListener('keyup', e => {
+  if (e.key !== 'Enter' || !cgDown) return;
+  const d = cgDown; cgDown = null; clearTimeout(d.t); e.preventDefault();
+  if (!d.long && document.contains(d.el)) d.el.click();
+}, true);
+document.addEventListener('contextmenu', e => { const b = e.target.closest && e.target.closest('.cg'); if (b) { e.preventDefault(); togglePin(b); } });
+const _oof = window.openOptionsFocused;
+window.openOptionsFocused = () => { const a = document.activeElement; if (a && a.classList && a.classList.contains('cg')) return togglePin(a); if (_oof) _oof(); };
 document.addEventListener('keydown', e => {
   if (document.querySelector('dialog[open]')) return;
   const el = document.activeElement;
@@ -786,6 +904,7 @@ window.appBack = () => {
   const d = [...document.querySelectorAll('dialog[open]')].pop();
   if (d) { if (d.id !== 'dProg' || !$('pCancel')) d.close(); return true; }
   if (rail.contains(document.activeElement)) { T.restore(); return true; }
+  if (document.activeElement && document.activeElement.closest && document.activeElement.closest('#tvGrid')) { focusEl($t('#cgCol .cg.on') || $t('#cgCol .cg')); return true; }
   if (T.stack.length) { const s = T.stack.pop(); show(s.name, s.arg, false, s.focus); return true; }
   if (T.screen.name !== 'home') { show('home'); return true; }
   const box = main.querySelector('.tvrows'), first = box && box.querySelector('.tv-row .tv-items > button');

@@ -204,3 +204,32 @@ body.tv { background:#0B0E14; }
 /* ---------- fenêtres ---------- */
 body.tv dialog { font-size:max(15px, 1.25rem); }
 .tvtext { font-size:1.5rem !important; line-height:1.6; max-height:60vh; overflow:auto; color:#D6DBE5; white-space:pre-line; }
+
+/* ---------- Films / Séries : catégories à gauche + grille ---------- */
+.tvcat .tvhero { height:24rem; }
+.tvcat .tvhero .info { top:3rem; }
+.cgbody { flex:1; display:flex; min-height:0; }
+.cgcol { flex:none; width:21rem; padding:.6rem 1rem 3rem 2.4rem; overflow:hidden; display:flex; flex-direction:column; gap:.2rem; border-right:.1rem solid #1E2532; }
+.cglab { flex:none; font-size:1rem; font-weight:600; letter-spacing:.08em; color:#6B7488; padding:.5rem 1.2rem .3rem; }
+.cgsep { flex:none; height:.1rem; background:#1E2532; margin:.6rem 1.2rem; }
+.cghint { flex:none; margin-top:1rem; padding:0 1.2rem; font-size:1rem; color:#4A5266; line-height:1.4; }
+.cg { flex:none; display:flex; align-items:center; gap:.8rem; height:3.3rem; padding:0 1.2rem !important; border-radius:.8rem !important; font-size:1.35rem; color:#AEB6C6 !important; text-align:left; }
+.cg i { font-style:normal; width:1.4rem; text-align:center; color:#8D96AA; font-size:1.1rem; }
+.cg i.pin { color:#FFD27A; }
+.cg .n { flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.cg small { font-size:1.05rem; color:#6B7488; }
+.cg.on { background:rgba(79,157,255,.16) !important; color:#F3F5FA !important; }
+.cg:focus { background:#F3F5FA !important; color:#0B0E14 !important; }
+.cg:focus small, .cg:focus i { color:#4A5266; }
+.cggrid { flex:1; min-width:0; display:flex; flex-direction:column; padding:.4rem 2.4rem 0 2.6rem; }
+.cghead { flex:none; display:flex; align-items:baseline; gap:1rem; padding:.2rem 0 .4rem; }
+.cghead b { font-family:'Space Grotesk', Inter, sans-serif; font-size:1.9rem; font-weight:600; }
+.cghead small { font-size:1.2rem; color:#6B7488; }
+.gwrap { flex:1; overflow:hidden; position:relative; margin:0 -1.2rem; padding:0 1.2rem; }
+.tvgrid { position:relative; display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); gap:1.6rem 1.4rem; padding:1rem 0 8rem; }
+.tvgrid .tvp, .tvgrid .tvk { width:auto; min-width:0; }
+.tvgrid .tvp .im { width:auto; height:0; padding-bottom:150%; }
+.tvgrid .tvk { grid-column:span 2; }
+.tvgrid .tvt:focus { transform:scale(1.05); }
+.tvtoast { position:absolute; left:50%; bottom:3rem; transform:translate(-50%, 2rem); padding:1rem 2rem; border-radius:2rem; background:#F3F5FA; color:#0B0E14; font-size:1.35rem; font-weight:600; opacity:0; transition:all .2s; pointer-events:none; z-index:40; }
+.tvtoast.on { opacity:1; transform:translate(-50%, 0); }
