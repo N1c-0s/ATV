@@ -42,7 +42,7 @@ android {
         }
         create("tv") {
             dimension = "device"
-            applicationIdSuffix = ".tv"
+            // même identifiant que la version téléphone : l'APK TV remplace (met à jour) TVoilà déjà installé sur la TV
             buildConfigField("boolean", "IS_TV", "true")
             resValue("string", "app_name", "TVoilà TV")
         }
