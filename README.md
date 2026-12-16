@@ -19,8 +19,9 @@ Va dans **[Releases](../../releases/latest)** :
 | 💻 Windows | `TVoila-Windows.exe` | Windows 10 et 11, rien à installer |
 | 📱 Android | `TVoila-Android.apk` | Téléphones et tablettes Android 8+ |
 | 📺 Android TV | `TVoila-AndroidTV.apk` | Android TV, Google TV, Fire TV, box Android |
+| 🐧 Linux | `TVoila-Linux-amd64.deb` / `TVoila-Linux-arm64.deb` | Debian, Ubuntu, Mint, Raspberry Pi OS : `sudo apt install ./TVoila-Linux-amd64.deb` |
 
-Chaque modification envoyée sur `main` recompile automatiquement les trois versions (onglet **Actions**).
+Chaque modification envoyée sur `main` recompile automatiquement toutes les versions (onglet **Actions**).
 
 ## Fonctions
 

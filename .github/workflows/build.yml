@@ -33,6 +33,27 @@ jobs:
           name: TVoila-windows
           path: TVoila.exe
 
+  linux:
+    name: Linux (.deb)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+      - name: Compiler et empaqueter
+        run: |
+          go vet ./...
+          for arch in amd64 arm64; do
+            GOOS=linux GOARCH=$arch CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=1.0.${{ github.run_number }}" -o tvoila-$arch .
+            packaging/linux/build-deb.sh 1.0.${{ github.run_number }} $arch tvoila-$arch .
+          done
+          dpkg-deb -I TVoila-Linux-amd64.deb
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TVoila-linux
+          path: TVoila-Linux-*.deb
+
   android:
     name: Android (.apk)
     runs-on: ubuntu-latest
@@ -61,7 +82,7 @@ jobs:
 
   release:
     name: Publication
-    needs: [windows, android]
+    needs: [windows, linux, android]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -81,6 +102,10 @@ jobs:
             ## 💻 Windows
             **TVoila-Windows.exe** : Windows 10 et 11. Rien à installer, double-clique pour lancer.
 
+            ## 🐧 Linux (Debian, Ubuntu, Linux Mint, Raspberry Pi OS…)
+            **TVoila-Linux-amd64.deb** : PC 64 bits. **TVoila-Linux-arm64.deb** : Raspberry Pi 4/5 et autres ARM 64 bits.
+            Installer : `sudo apt install ./TVoila-Linux-amd64.deb` (installe aussi Chromium et FFmpeg s'ils manquent).
+
             ## 📱 Android (téléphone et tablette)
             **TVoila-Android.apk** : Android 8 ou plus récent.
 
@@ -94,3 +119,5 @@ jobs:
             TVoila-Windows.exe
             TVoila-Android.apk
             TVoila-AndroidTV.apk
+            TVoila-Linux-amd64.deb
+            TVoila-Linux-arm64.deb

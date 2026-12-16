@@ -2,6 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
+<meta name="google" content="notranslate">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TVoilà</title>
 <link rel="icon" href="logo-mark.svg">
@@ -544,7 +545,7 @@
   <h3>📺 Diffuser vers une TV</h3>
   <div id="castOff">
     <p style="color:var(--mut);line-height:1.55;margin:6px 0 10px">Regarde tes chaînes et tes films sur n'importe quelle TV connectée (Samsung, LG, Sony, Philips…), <b>sans rien y installer</b> : la TV ouvre simplement une page dans son navigateur internet.</p>
-    <p style="color:var(--mut);line-height:1.55;margin:0 0 6px;font-size:12.5px">La TV et cet appareil doivent être sur le même Wi-Fi. Le flux passe par cet appareil, qui doit rester allumé pendant la diffusion.<span class="winonly"> Windows peut demander une fois l'autorisation du pare-feu : accepte pour les réseaux privés.</span></p>
+    <p style="color:var(--mut);line-height:1.55;margin:0 0 6px;font-size:12.5px">La TV et cet appareil doivent être sur le même Wi-Fi. Le flux passe par cet appareil, qui doit rester allumé pendant la diffusion.<span class="winonly"> Sur Windows, le pare-feu peut demander une fois l'autorisation : accepte pour les réseaux privés.</span></p>
     <div class="row"><button class="sec" onclick="dCast.close()">Fermer</button><button onclick="castStart()">Activer la diffusion</button></div>
   </div>
   <div id="castOn" hidden>
@@ -1838,7 +1839,7 @@ function renderHome() {
   const add = it => homeItems.push(it) - 1;
   if (!curAcc() && !data.live.length && !data.movie.length) {
     $('home').innerHTML = `<div class="welcome"><img src="logo-mark.svg" alt=""><h1><span style="color:var(--acc)">TV</span>oilà</h1>
-      <p>Ajoute ton abonnement (Xtream Codes ou playlist M3U) pour retrouver tes chaînes, tes films et tes séries.</p>
+      <p>Ajoute ton abonnement (Xtream Codes, playlist M3U ou portail MAC) pour retrouver tes chaînes, tes films et tes séries.</p>
       <button onclick="openLoad()" style="padding:11px 20px">＋ Ajouter mon abonnement</button>
       <button class="sec" onclick="$('file').click()">📄 Ouvrir un fichier .m3u</button></div>`;
     return;

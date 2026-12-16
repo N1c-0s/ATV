@@ -314,7 +314,7 @@ const recent = c => data[c].filter(x => visible(x)).sort((a, b) => (b.added || 0
 screens.home = () => {
   if (!curAcc() && !data.live.length && !data.movie.length && !data.series.length) {
     main.innerHTML = `<div class="tvscreen"><div class="tvempty"><h1 class="hd"><span style="color:#4F9DFF">TV</span>oilà</h1>
-      Ajoute ton abonnement (Xtream Codes ou playlist M3U) pour retrouver tes chaînes, tes films et tes séries.<br>
+      Ajoute ton abonnement (Xtream Codes, playlist M3U ou portail MAC) pour retrouver tes chaînes, tes films et tes séries.<br>
       <button class="tvbtn pri" data-first onclick="TVUI.qr()">📱 Ajouter avec mon téléphone</button><button class="tvbtn" onclick="openLoad()">⌨ Saisir avec la télécommande</button></div></div>`;
     return;
   }

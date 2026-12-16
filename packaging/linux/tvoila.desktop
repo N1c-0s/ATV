@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=TVoilà
+GenericName=Lecteur IPTV
+Comment=Chaînes TV, films et séries de ton abonnement IPTV
+Exec=tvoila
+Icon=tvoila
+Terminal=false
+Categories=AudioVideo;Video;Player;TV;
+Keywords=iptv;tv;xtream;m3u;télé;chaînes;films;séries;
+StartupWMClass=TVoila
+StartupNotify=true

@@ -1,0 +1,12 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: TVoilà
+Upstream-Contact: N1c-0s
+
+Files: *
+Copyright: 2026 N1c-0s
+License: Tous droits réservés.
+
+Files: usr/bin/tvoila (composants inclus)
+Copyright: hls.js, mpegts.js (Apache 2.0) ; polices Inter et Space Grotesk (SIL OFL 1.1) ;
+ qrcode-generator (MIT, Kazuhiko Arase)
+License: voir les licences de chaque composant.

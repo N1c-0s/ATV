@@ -69,7 +69,7 @@ func ffInstall() {
 
 	err := func() error {
 		if runtime.GOOS != "windows" {
-			return errors.New("installe ffmpeg avec le gestionnaire de paquets de ton système")
+			return errors.New("installe FFmpeg avec ton gestionnaire de paquets (Debian/Ubuntu : sudo apt install ffmpeg), puis relance TVoilà")
 		}
 		resp, err := client.Get(ffmpegZipURL)
 		if err != nil {

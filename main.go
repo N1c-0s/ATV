@@ -240,8 +240,7 @@ var (
 )
 
 func recordDir() string {
-	home, _ := os.UserHomeDir()
-	d := filepath.Join(home, "Videos", "TVoila")
+	d := filepath.Join(videosDir(), "TVoila")
 	os.MkdirAll(d, 0o755)
 	return d
 }
@@ -485,7 +484,7 @@ var lastPing atomic.Int64
 
 func api(mux *http.ServeMux) {
 	mux.HandleFunc("/api/info", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, map[string]string{"platform": "windows", "version": version, "author": "N1c-0s"})
+		writeJSON(w, map[string]string{"platform": runtime.GOOS, "version": version, "author": "N1c-0s"})
 	})
 	mux.HandleFunc("/api/ping", func(w http.ResponseWriter, r *http.Request) {
 		lastPing.Store(time.Now().Unix())
@@ -581,9 +580,7 @@ func api(mux *http.ServeMux) {
 		writeJSON(w, out)
 	})
 	mux.HandleFunc("/api/openfolder", func(w http.ResponseWriter, r *http.Request) {
-		if runtime.GOOS == "windows" {
-			exec.Command("explorer", recordDir()).Start()
-		}
+		openPath(recordDir())
 	})
 }
 
@@ -601,6 +598,9 @@ func activeRecordings() bool {
 // ---------------------------------------------------------------- fenêtre
 
 func findBrowser() string {
+	if runtime.GOOS != "windows" {
+		return findBrowserUnix()
+	}
 	var c []string
 	for _, env := range []string{"ProgramFiles(x86)", "ProgramFiles", "LocalAppData"} {
 		if d := os.Getenv(env); d != "" {
@@ -622,11 +622,12 @@ func openWindow(addr string) {
 	if browser := findBrowser(); browser != "" {
 		cmd := exec.Command(browser,
 			"--app="+addr,
-			"--user-data-dir="+filepath.Join(appDir(), "fenetre"),
+			"--user-data-dir="+windowProfile(browser),
+			"--class=TVoila", // Linux : regroupe la fenêtre avec l'icône du raccourci
 			"--window-size=1360,840",
 			"--no-first-run", "--no-default-browser-check",
 			"--autoplay-policy=no-user-gesture-required",
-			"--disable-features=msEdgeSidebarV2,msHubApps",
+			"--disable-features=msEdgeSidebarV2,msHubApps,Translate",
 		)
 		if cmd.Start() == nil {
 			cmd.Wait()
@@ -636,7 +637,7 @@ func openWindow(addr string) {
 	// Pas d'Edge/Chrome : on ouvre le navigateur par défaut.
 	if runtime.GOOS == "windows" {
 		exec.Command("rundll32", "url.dll,FileProtocolHandler", addr).Start()
-	} else {
+	} else if err := openPath(addr); err != nil {
 		fmt.Println("Ouvrez", addr)
 	}
 }
