@@ -28,7 +28,8 @@ object Net {
         .retryOnConnectionFailure(true)
         .build()
 
-    fun newCall(url: String, range: String? = null): Call {
+    fun newCall(urlIn: String, range: String? = null): Call {
+        val url = Stalker.realUrl(urlIn)   // portail MAC : lien de lecture demandé au portail
         val b = Request.Builder().url(url).header("User-Agent", userAgent)
         if (!range.isNullOrEmpty()) b.header("Range", range)
         return client.newCall(b.build())

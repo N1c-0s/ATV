@@ -174,8 +174,10 @@ async function providerInfo(it) {
     out = { plot: i.plot || i.description || '', genre: i.genre || '', runtime: fmtDur(i.duration_secs) || (i.duration ? String(i.duration).replace(/^0?(\d+):(\d\d):\d\d$/, (m, h, mm) => +h ? `${+h} h ${mm}` : `${+mm} min`) : ''),
       director: i.director || '', cast: i.cast || i.actors || '', rating: +i.rating || 0, backdrop: firstOf(i.backdrop_path) || '',
       tmdb: +i.tmdb_id || 0, year: yearOf({ releasedate: i.releasedate || i.release_date }), country: i.country || '', trailer: i.youtube_trailer || '' };
+  } else if (stk && it.type === 'movie') {
+    out = { ...(it.info || {}), backdrop: '', tmdb: 0, year: it.year || 0, trailer: '' };
   } else if (it.type === 'series') {
-    if (xt && it.seriesId) await loadEpisodes(it);
+    if ((xt || stk) && it.seriesId) await loadEpisodes(it);
     const i = it.info || {};
     out = { plot: i.plot || '', genre: i.genre || '', runtime: i.episode_run_time ? i.episode_run_time + ' min / épisode' : '', director: i.director || '',
       cast: i.cast || '', rating: +i.rating || 0, backdrop: firstOf(i.backdrop_path) || '', tmdb: +(i.tmdb || i.tmdb_id) || 0, year: yearOf({ releaseDate: i.releaseDate || i.release_date }), trailer: i.youtube_trailer || '' };
@@ -661,7 +663,7 @@ function growLive(n) {
 function progs(it) {
   const now = Date.now() / 1000, end = lv.t0 + SPAN * 60;
   const e = it.sid && epg[it.sid];
-  if (!xt || !it.sid) return `<div class="lvp none" style="left:0;right:0"><b>Programme non disponible</b></div>`;
+  if (!(xt || stk) || !it.sid) return `<div class="lvp none" style="left:0;right:0"><b>Programme non disponible</b></div>`;
   if (!e || !e.list) return `<div class="lvp none" style="left:0;right:0"><b>Chargement du programme…</b></div>`;
   const l = e.list.filter(p => p.stop > lv.t0 && p.start < end);
   if (!l.length) return `<div class="lvp none" style="left:0;right:0"><b>Pas d'informations sur le programme</b></div>`;
@@ -963,7 +965,9 @@ T.qr = async () => {
     if (p.opened && !p.account) $t('#qrState').textContent = '✔ Téléphone connecté : remplis le formulaire…';
     if (p.account) {
       clearInterval(qrPoll); qrGot = true;
-      const a = p.account, l = { mode: a.mode === 'm3u' ? 'm3u' : 'xt', name: a.name || (a.mode === 'm3u' ? 'Playlist M3U' : a.user), srv: a.srv || '', user: a.user || '', pass: a.pass || '', m3u: a.m3u || '' };
+      const a = p.account, m = ['m3u', 'mac'].includes(a.mode) ? a.mode : 'xt';
+      const l = { mode: m, name: a.name || (m === 'm3u' ? 'Playlist M3U' : m === 'mac' ? 'Portail MAC' : a.user), srv: a.srv || '', user: a.user || '', pass: a.pass || '', m3u: a.m3u || '',
+        portal: a.portal || '', mac: String(a.mac || '').toUpperCase() };
       l.id = 'a' + Date.now().toString(36);
       cfg.accounts = [...accounts(), l]; cfg.current = l.id; saveCfg();
       d.close(); updateAcctCard(); loadPlaylist(l);

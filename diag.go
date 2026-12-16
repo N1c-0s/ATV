@@ -44,6 +44,18 @@ func internetUp() bool {
 }
 
 func diagnose(raw string) Diag {
+	if isStalker(raw) { // portail MAC : le lien de lecture doit d'abord être obtenu
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		real, err := realURL(ctx, raw)
+		cancel()
+		if err != nil {
+			if !internetUp() {
+				return diagResult("E01")
+			}
+			return diagResult("E04")
+		}
+		raw = real
+	}
 	u, err := url.Parse(raw)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 		return diagResult("E05")

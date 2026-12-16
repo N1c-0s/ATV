@@ -78,12 +78,14 @@ class SetupServer(private val local: LocalServer, port: Int) : NanoHTTPD("0.0.0.
             while (read < buf.size) { val r = s.inputStream.read(buf, read, buf.size - read); if (r < 0) break; read += r }
             val o = try { JSONObject(String(buf, 0, read, Charsets.UTF_8)) } catch (_: Exception) { null }
                 ?: return newFixedLengthResponse(Response.Status.BAD_REQUEST, "text/plain; charset=utf-8", "formulaire illisible")
-            val mode = if (o.optString("mode") == "m3u") "m3u" else "xt"
+            val mode = when (o.optString("mode")) { "m3u" -> "m3u"; "mac" -> "mac"; else -> "xt" }
             val a = JSONObject().put("mode", mode)
                 .put("name", o.optString("name").take(60))
                 .put("srv", o.optString("srv").take(300)).put("user", o.optString("user").take(200))
                 .put("pass", o.optString("pass").take(200)).put("m3u", o.optString("m3u").take(2000))
-            if (mode == "xt" && (a.optString("srv").isBlank() || a.optString("user").isBlank()) || mode == "m3u" && a.optString("m3u").isBlank())
+                .put("portal", o.optString("portal").take(300)).put("mac", o.optString("mac").take(40))
+            if (mode == "xt" && (a.optString("srv").isBlank() || a.optString("user").isBlank()) || mode == "m3u" && a.optString("m3u").isBlank() ||
+                mode == "mac" && (a.optString("portal").isBlank() || a.optString("mac").isBlank()))
                 return newFixedLengthResponse(Response.Status.BAD_REQUEST, "text/plain; charset=utf-8", "informations incomplètes")
             SetupHub.receive(a)
             return newFixedLengthResponse(Response.Status.OK, "text/plain; charset=utf-8", "ok")

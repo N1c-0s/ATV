@@ -391,6 +391,7 @@
   <div class="tabs" style="margin-top:12px">
     <button id="tXt" onclick="tab('xt')">Xtream Codes</button>
     <button id="tM3u" class="sec" onclick="tab('m3u')">Lien M3U</button>
+    <button id="tMac" class="sec" onclick="tab('mac')">Portail MAC</button>
   </div>
   <div id="pXt">
     <label>Serveur (avec le port)</label>
@@ -403,6 +404,13 @@
   <div id="pM3u" hidden>
     <label>Adresse de la playlist</label>
     <input id="m3uUrl" placeholder="http://exemple.com/playlist.m3u">
+  </div>
+  <div id="pMac" hidden>
+    <label>Adresse du portail</label>
+    <input id="macPortal" placeholder="http://serveur.com:8080/c/" autocapitalize="off" spellcheck="false">
+    <label>Adresse MAC</label>
+    <input id="macAddr" placeholder="00:1A:79:XX:XX:XX" autocapitalize="characters" spellcheck="false" style="text-transform:uppercase">
+    <p style="color:var(--mut);font-size:12.5px;margin:8px 0 0;line-height:1.5">Les deux sont donnés par ton fournisseur. L'adresse MAC commence souvent par 00:1A:79.</p>
   </div>
   <div class="row">
     <button class="sec" onclick="dLoad.close()">Annuler</button>
@@ -582,12 +590,15 @@ let cfg = { favs: [], userAgent: '' };
 let favs = new Set(), mode = 'xt', hls = null, ts = null, current = null;
 let data = { live: [], movie: [], series: [] };   // les 3 catégories
 let cat = 'live', openSeries = null, xt = null;    // xt = identifiants Xtream actifs
+let stk = null;                                     // stk = portail MAC actif { portal, mac }
 const ALL = 'Toutes les catégories', FAV = '⭐ Favoris';
 const status = t => $('status').textContent = t;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 const post = (u, body) => fetch(u, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
 const saveCfg = () => { cfg.favs = [...favs]; post('/api/config', cfg); };
-const proxied = u => '/proxy?u=' + encodeURIComponent(u);
+const proxied = u => u && u.startsWith('/') ? u : '/proxy?u=' + encodeURIComponent(u);
+// Adresse complète (les vidéos des portails MAC passent par /stalker/play/… sur ce serveur local).
+const absUrl = u => u && u.startsWith('/') ? location.origin + u : u;
 const favKey = it => it.type === 'series' ? 'series:' + (it.seriesId || it.name) : it.url;
 
 // ================= Fenêtre de progression =================
@@ -704,7 +715,7 @@ async function loadXtream(l) {
   if (st !== 'Active') throw new Error('abonnement ' + (acct[1][1].replace(/ [✔✖]/, '').toLowerCase()));
   Prog.set('auth', 'ok', 'Connecté en tant que ' + (ui.username || u));
   acctInfo = { st, exp, max: +ui.max_connections || 0 };
-  xt = { s, u: encodeURIComponent(u), p: encodeURIComponent(p), api };
+  xt = { s, u: encodeURIComponent(u), p: encodeURIComponent(p), api }; stk = null;
 
   const get = (a, step) => fetchJSON(api + '&action=' + a, step).catch(e => { if (e.name === 'AbortError') throw e; return []; });
   const arr = a => Array.isArray(a) ? a : [];
@@ -735,6 +746,7 @@ async function loadXtream(l) {
 
 async function loadEpisodes(sr) {
   if (sr.episodes) return;
+  if (stk) return loadStalkerEpisodes(sr);
   const r = await fetchJSON(xt.api + '&action=get_series_info&series_id=' + sr.seriesId);
   const eps = [];
   sr.info = r.info || {};
@@ -744,6 +756,120 @@ async function loadEpisodes(sr) {
       plot: e.info?.plot || '', dur: e.info?.duration_secs || 0,
       url: `${xt.s}/series/${xt.u}/${xt.p}/${e.id}.${e.container_extension || 'mp4'}` });
   eps.forEach(e => e.parent = sr);
+  sr.episodes = eps.sort((a, b) => a.season - b.season || a.num - b.num);
+}
+
+// ================= Portail MAC (Stalker / boîtiers MAG) =================
+async function stkQ(q) {
+  const r = await fetch('/api/stalker', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ portal: stk.portal, mac: stk.mac, q }), signal: Prog.abort?.signal });
+  const t = await r.text();
+  if (!r.ok) throw new Error(t.trim() || 'le portail ne répond pas');
+  try { return JSON.parse(t).js; } catch { throw new Error("réponse inattendue : ce n'est pas un portail MAC (vérifie l'adresse du portail)"); }
+}
+const stkArr = x => Array.isArray(x) ? x : (x && Array.isArray(x.data) ? x.data : []);
+const stkAbs = u => { if (!u) return ''; if (/^https?:/i.test(u)) return u; try { return new URL(u, stk.portal).href; } catch { return ''; } };
+const stkPlay = (t, cmd, s) => `/stalker/play/${t}.${t === 'itv' ? 'ts' : 'mp4'}?p=${encodeURIComponent(stk.portal)}&m=${encodeURIComponent(stk.mac)}&t=${t}&c=${encodeURIComponent(cmd || '')}${s ? '&s=' + encodeURIComponent(s) : ''}`;
+const stkEpgUrl = ch => `/stalker/epg?p=${encodeURIComponent(stk.portal)}&m=${encodeURIComponent(stk.mac)}&ch=${encodeURIComponent(ch)}`;
+async function pool(items, n, fn) {
+  let i = 0;
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => { while (i < items.length) await fn(items[i++]); }));
+}
+async function loadStalker(l) {
+  const portal = withHttp(l.portal.trim()), mac = l.mac.trim().toUpperCase();
+  const host = portal.replace(/^https?:\/\//, '').split('/')[0];
+  Prog.open('Connexion au portail MAC', host, [
+    ['conn', 'Connexion au portail'], ['auth', 'Adresse MAC'],
+    ['live', 'Chaînes TV en direct'], ['movie', 'Films'], ['series', 'Séries'], ['sort', 'Classement par catégories']]);
+  stk = { portal, mac }; xt = null;
+  Prog.set('conn', 'run', 'Contact de ' + host + '…');
+  let prof;
+  try { prof = await stkQ('type=stb&action=get_profile'); }
+  catch (e) { stk = null; throw e; }
+  Prog.set('conn', 'ok', 'Portail joignable');
+  Prog.set('auth', 'run', 'Vérification de ' + mac + '…'); await tick();
+  let info = {};
+  try { info = (await stkQ('type=account_info&action=get_main_info')) || {}; } catch {}
+  const end = info.end_date || info.expire_billing_date || (prof && prof.expire_billing_date) || '';
+  const acct = [['Adresse MAC', mac], ['Statut', prof && String(prof.status) === '1' ? 'Bloqué ✖' : 'Actif ✔'],
+    ['Expiration', end && !/^0000/.test(end) ? end : 'Non indiquée']];
+  if (info.phone) acct.push(['Abonnement', String(info.phone)]);
+  Prog.account(acct);
+  if (prof && String(prof.status) === '1') throw new Error('cette adresse MAC est bloquée par le portail');
+  Prog.set('auth', 'ok', 'Adresse MAC acceptée');
+  acctInfo = null;
+
+  const live = (async () => {
+    Prog.set('live', 'run', 'Téléchargement…');
+    const [g, ch] = await Promise.all([stkQ('type=itv&action=get_genres').catch(() => []), stkQ('type=itv&action=get_all_channels').catch(() => [])]);
+    const G = Object.fromEntries(stkArr(g).map(x => [String(x.id), x.title]));
+    const list = stkArr(ch);
+    Prog.set('live', 'ok', `${fmtN(list.length)} chaînes · ${fmtN(stkArr(g).filter(x => x.id !== '*').length)} catégories`);
+    return list.map((x, i) => ({ type: 'live', name: x.name, logo: stkAbs(x.logo), group: G[String(x.tv_genre_id)] || 'Autres',
+      url: stkPlay('itv', x.cmd), sid: x.id, order: +x.number || i, added: 0 }));
+  })();
+  // Films et séries : le portail les donne page par page (une quinzaine à la fois).
+  const paged = async (type, step, label) => {
+    Prog.set(step, 'run', 'Liste des catégories…');
+    let cats = stkArr(await stkQ(`type=${type}&action=get_categories`).catch(() => []));
+    if (cats.some(c => c.id !== '*')) cats = cats.filter(c => c.id !== '*');
+    const out = [], seen = new Set(), jobs = [];
+    let pagesDone = 0, pagesTotal = 0;
+    const add = (c, d) => { for (const x of stkArr(d)) { const k = String(x.id); if (seen.has(k)) continue; seen.add(k); out.push([c, x]); } };
+    const page = (c, p) => stkQ(`type=${type}&action=get_ordered_list&category=${encodeURIComponent(c.id)}&genre=${encodeURIComponent(c.id)}&p=${p}&sortby=added&fav=0&hd=0&not_ended=0`);
+    const show = () => Prog.set(step, 'run', `${fmtN(out.length)} ${label} · page ${pagesDone} sur ${pagesTotal || '…'}`, pagesTotal ? pagesDone / pagesTotal : 0.1);
+    await pool(cats, 6, async c => {
+      const first = await page(c, 1).catch(() => null); pagesDone++; pagesTotal++;
+      if (!first) return;
+      add(c, first);
+      const per = +first.max_page_items || stkArr(first).length || 1, tot = +first.total_items || 0;
+      const n = Math.min(400, Math.ceil(tot / per));
+      for (let p = 2; p <= n; p++) { jobs.push([c, p]); pagesTotal++; }
+      show();
+    });
+    await pool(jobs, 6, async ([c, p]) => { const d = await page(c, p).catch(() => null); pagesDone++; if (d) add(c, d); if (pagesDone % 5 === 0) show(); });
+    Prog.set(step, 'ok', `${fmtN(out.length)} ${label} · ${fmtN(cats.length)} catégories`);
+    return out;
+  };
+  const num = v => +v || 0;
+  const vinfo = x => ({ plot: x.description || '', genre: x.genres_str || '', director: x.director || '', cast: x.actors || '',
+    rating: num(x.rating_imdb) || num(x.rating_kinopoisk), runtime: num(x.time) ? num(x.time) + ' min' : '' });
+  const [ls, vs, ss] = await Promise.all([live, paged('vod', 'movie', 'films'), paged('series', 'series', 'séries')]);
+  Prog.set('sort', 'run', 'Organisation…'); await tick();
+  const when = x => { const t = Date.parse(String(x.added || '').replace(' ', 'T')); return t > 0 ? t / 1000 : 0; };
+  data.live = ls;
+  data.movie = []; data.series = [];
+  vs.forEach(([c, x], i) => {
+    const base = { name: x.name, logo: stkAbs(x.screenshot_uri || x.cover_big), group: c.title || 'Autres', order: i, added: when(x),
+      year: num(x.year) || yearOf(x), rating: num(x.rating_imdb) || num(x.rating_kinopoisk), info: vinfo(x) };
+    if (String(x.is_series) === '1') data.series.push({ ...base, type: 'series', seriesId: x.id, stype: 'vod', episodes: null });
+    else data.movie.push({ ...base, type: 'movie', vid: x.id, url: stkPlay('vod', x.cmd) });
+  });
+  ss.forEach(([c, x], i) => data.series.push({ type: 'series', name: x.name, logo: stkAbs(x.screenshot_uri || x.cover_big), group: c.title || 'Autres',
+    seriesId: x.id, stype: 'series', episodes: null, order: vs.length + i, added: when(x), year: num(x.year) || yearOf(x),
+    rating: num(x.rating_imdb) || num(x.rating_kinopoisk), info: vinfo(x) }));
+  Prog.set('sort', 'ok', 'Prêt');
+  loaded();
+}
+async function loadStalkerEpisodes(sr) {
+  const t = sr.stype || 'series', seasons = [];
+  for (let p = 1; p <= 30; p++) {
+    const js = await stkQ(`type=${t}&action=get_ordered_list&movie_id=${encodeURIComponent(sr.seriesId)}&season_id=0&episode_id=0&p=${p}`);
+    const d = stkArr(js); seasons.push(...d);
+    const tot = +(js && js.total_items) || 0, per = +(js && js.max_page_items) || d.length || 1;
+    if (!d.length || !tot || seasons.length >= tot || p * per >= tot) break;
+  }
+  const eps = [];
+  seasons.forEach((s, si) => {
+    const season = +((String(s.name || '').match(/\d+/) || [])[0]) || si + 1;
+    const nums = Array.isArray(s.series) && s.series.length ? s.series : null;
+    if (nums) for (const n of nums) eps.push({ type: 'episode', season, num: +n, name: `Épisode ${n}`, logo: stkAbs(s.screenshot_uri) || sr.logo,
+      show: sr.name, plot: s.description || '', dur: 0, url: stkPlay('vod', s.cmd, String(n)) });
+    else eps.push({ type: 'episode', season: 1, num: si + 1, name: s.name || `Épisode ${si + 1}`, logo: stkAbs(s.screenshot_uri) || sr.logo,
+      show: sr.name, plot: s.description || '', dur: 0, url: stkPlay('vod', s.cmd) });
+  });
+  eps.forEach(e => e.parent = sr);
+  sr.info = sr.info || {};
   sr.episodes = eps.sort((a, b) => a.season - b.season || a.num - b.num);
 }
 
@@ -774,7 +900,7 @@ function classify(c) {
 }
 
 async function setPlaylist(text) {
-  xt = null;
+  xt = null; stk = null;
   Prog.set('parse', 'run', 'Lecture des entrées…'); await tick();
   const items = parseM3U(text);
   if (!items.length) throw new Error("aucune chaîne trouvée : ce n'est pas une playlist M3U valide");
@@ -818,6 +944,7 @@ function loaded() {
 async function loadPlaylist(l) {
   try {
     if (l.mode === 'xt') await loadXtream(l);
+    else if (l.mode === 'mac') await loadStalker(l);
     else {
       const url = withHttp(l.m3u.trim());
       Prog.open('Chargement de la playlist M3U', url.replace(/(password|pass|pwd)=[^&]*/gi, '$1=•••'),
@@ -847,8 +974,8 @@ async function loadFile(f) {
 
 function tab(t) {
   mode = t;
-  $('pM3u').hidden = t !== 'm3u'; $('pXt').hidden = t !== 'xt';
-  $('tM3u').className = t === 'm3u' ? '' : 'sec'; $('tXt').className = t === 'xt' ? '' : 'sec';
+  $('pM3u').hidden = t !== 'm3u'; $('pXt').hidden = t !== 'xt'; $('pMac').hidden = t !== 'mac';
+  $('tM3u').className = t === 'm3u' ? '' : 'sec'; $('tXt').className = t === 'xt' ? '' : 'sec'; $('tMac').className = t === 'mac' ? '' : 'sec';
 }
 
 let editing = null;
@@ -860,13 +987,16 @@ function openLoad(acc) {
   tab(l.mode || 'xt');
   $('m3uUrl').value = l.m3u || ''; $('xtSrv').value = l.srv || '';
   $('xtUser').value = l.user || ''; $('xtPass').value = l.pass || '';
+  $('macPortal').value = l.portal || ''; $('macAddr').value = l.mac || '';
   $('dLoad').showModal();
 }
 
 function loadFromDialog() {
-  const l = { mode, name: $('accName').value.trim(), m3u: $('m3uUrl').value, srv: $('xtSrv').value, user: $('xtUser').value, pass: $('xtPass').value };
-  if (mode === 'm3u' ? !l.m3u.trim() : !(l.srv.trim() && l.user.trim())) return;
-  if (!l.name) l.name = mode === 'xt' ? l.user.trim() : 'Playlist M3U';
+  const l = { mode, name: $('accName').value.trim(), m3u: $('m3uUrl').value, srv: $('xtSrv').value, user: $('xtUser').value, pass: $('xtPass').value,
+    portal: $('macPortal').value.trim(), mac: $('macAddr').value.trim().toUpperCase() };
+  if (mode === 'm3u' ? !l.m3u.trim() : mode === 'mac' ? !(l.portal && l.mac) : !(l.srv.trim() && l.user.trim())) return;
+  if (mode === 'mac' && !/^([0-9A-F]{2}[:-]?){5}[0-9A-F]{2}$/.test(l.mac)) { alert("L'adresse MAC doit ressembler à 00:1A:79:12:34:56"); return; }
+  if (!l.name) l.name = mode === 'xt' ? l.user.trim() : mode === 'mac' ? 'Portail MAC' : 'Playlist M3U';
   if (editing) Object.assign(editing, l);
   else { l.id = 'a' + Date.now().toString(36); cfg.accounts = [...accounts(), l]; editing = l; }
   cfg.current = editing.id; saveCfg();
@@ -931,7 +1061,8 @@ const epg = {};          // stream_id -> { t, list:[{title, desc, start, stop}] 
 const b64 = s => { try { return new TextDecoder().decode(Uint8Array.from(atob(s || ''), c => c.charCodeAt(0))); } catch { return s || ''; } };
 const hm = t => new Date(t * 1000).toLocaleTimeString('fr', { hour: '2-digit', minute: '2-digit' });
 async function fetchEpg(sid, limit = 4) {
-  const r = await fetchJSON(xt.api + `&action=get_short_epg&stream_id=${sid}&limit=${limit}`);
+  const r = stk ? await (await fetch(stkEpgUrl(sid))).json()
+                : await fetchJSON(xt.api + `&action=get_short_epg&stream_id=${sid}&limit=${limit}`);
   return (r.epg_listings || []).map(e => ({ title: b64(e.title), desc: b64(e.description),
     start: +e.start_timestamp || Date.parse(e.start) / 1000, stop: +e.stop_timestamp || Date.parse(e.end) / 1000 }))
     .filter(e => e.stop > 0).sort((a, b) => a.start - b.start);
@@ -960,7 +1091,7 @@ const epgObs = 'IntersectionObserver' in window ? new IntersectionObserver(entri
 }, { root: null, rootMargin: '200px' }) : null;
 function queueEpg(sid) {
   const e = epg[sid];
-  if (!xt || !sid || (e && (e.pending || Date.now() - e.t < 15 * 60e3))) return;
+  if (!(xt || stk) || !sid || (e && (e.pending || Date.now() - e.t < 15 * 60e3))) return;
   epg[sid] = { pending: true };
   epgQueue.push(sid); pumpEpg();
 }
@@ -982,7 +1113,7 @@ function refreshEpgRows(sid) {
   });
 }
 function observeEpg() {
-  if (!epgObs || !xt) return;
+  if (!epgObs || !(xt || stk)) return;
   document.querySelectorAll('.ch small.epg[data-sid]').forEach(el => { if (!epg[el.dataset.sid]) epgObs.observe(el); });
 }
 setInterval(() => { if (cat === 'live' && !openSeries) document.querySelectorAll('.ch small.epg[data-sid]').forEach(el => refreshEpgRows(el.dataset.sid)); }, 60000);
@@ -993,7 +1124,7 @@ $('epgList').onclick = e => {
   $('dEpg').close(); openSched(epgProgs[+i]);
 };
 async function openEpg() {
-  const it = current; if (!it || !it.sid || !xt) return;
+  const it = current; if (!it || !it.sid || !(xt || stk)) return;
   $('epgTitle').textContent = '📅 ' + it.name;
   $('epgList').innerHTML = '<div class="empty">Chargement du programme…</div>';
   $('dEpg').showModal();
@@ -1251,7 +1382,7 @@ function play(it) {
   saveCurrentPosition(true);
   stop(); current = it; render();
   $('resumeBtn').hidden = true;
-  $('epgBtn').hidden = !(it.type === 'live' && it.sid && xt);
+  $('epgBtn').hidden = !(it.type === 'live' && it.sid && (xt || stk));
   $('prevBtn').hidden = $('nextBtn').hidden = it.type !== 'live';
   if (it.type === 'episode' && it.parent) saveResumeEntry(seriesKey(it.parent), 1, 0, title(it));
   const rs = resumeMap[resumeKey(it)];
@@ -1270,18 +1401,18 @@ function play(it) {
   if (window.AndroidPlayer) {   // Android : lecteur vidéo natif (son Dolby, pistes audio, plein écran)
     if (live && AndroidPlayer.setChannels) {   // pour zapper depuis le lecteur natif
       const ch = zapList();
-      AndroidPlayer.setChannels(JSON.stringify(ch.map(c => ({ url: c.url, name: c.name, hls: kind(c.url) === 'hls',
-        epg: xt && c.sid ? xt.api + '&action=get_short_epg&stream_id=' + c.sid + '&limit=4' : '' }))), Math.max(0, ch.findIndex(c => c.url === it.url)));
+      AndroidPlayer.setChannels(JSON.stringify(ch.map(c => ({ url: absUrl(c.url), name: c.name, hls: kind(c.url) === 'hls',
+        epg: xt && c.sid ? xt.api + '&action=get_short_epg&stream_id=' + c.sid + '&limit=4' : stk && c.sid ? location.origin + stkEpgUrl(c.sid) : '' }))), Math.max(0, ch.findIndex(c => c.url === it.url)));
     }
     if (AndroidPlayer.setQueue) {   // version TV : épisodes suivants, enchaînés automatiquement
       let q = [];
       if (document.body.classList.contains('tv') && it.type === 'episode' && it.parent && it.parent.episodes) {
         const eps = it.parent.episodes, i = eps.indexOf(it);
-        if (i >= 0) q = eps.slice(i + 1, i + 31).map(e => ({ url: e.url, title: title(e), hls: kind(e.url) === 'hls', key: resumeKey(e), series: seriesKey(it.parent) }));
+        if (i >= 0) q = eps.slice(i + 1, i + 31).map(e => ({ url: absUrl(e.url), title: title(e), hls: kind(e.url) === 'hls', key: resumeKey(e), series: seriesKey(it.parent) }));
       }
       AndroidPlayer.setQueue(JSON.stringify(q));
     }
-    AndroidPlayer.play(it.url, title(it), live, kind(it.url) === 'hls', startAt, resumeKey(it));
+    AndroidPlayer.play(absUrl(it.url), title(it), live, kind(it.url) === 'hls', startAt, resumeKey(it));
     if (startAt) status('▶ ' + title(it) + ' · reprise à ' + hms(startAt));
     $('audioBtn').hidden = true;
     return;
@@ -1490,7 +1621,7 @@ fetch('/api/ffmpeg/status').then(r => r.ok ? r.json() : { available: false }).th
 // ================= Enregistrement / téléchargement =================
 async function record() {
   if (!current) return;
-  await post('/api/record/start', { name: title(current), url: current.url });
+  await post('/api/record/start', { name: title(current), url: absUrl(current.url) });
   refreshRecs();
 }
 
@@ -1545,7 +1676,7 @@ function updateAcctCard() {
   const dot = $('acctDot');
   if (!a) { dot.className = 'off'; $('acctState').textContent = 'Aucun abonnement'; $('acctDetail').textContent = 'Ajoute ton abonnement pour commencer.'; $('acctUpd').textContent = ''; return; }
   if (acctInfo && acctInfo.st && acctInfo.st !== 'Active') { dot.className = 'bad'; $('acctState').textContent = 'Abonnement inactif'; }
-  else { dot.className = ''; $('acctState').textContent = a.mode === 'xt' ? 'Abonnement actif' : 'Playlist M3U'; }
+  else { dot.className = ''; $('acctState').textContent = a.mode === 'xt' ? 'Abonnement actif' : a.mode === 'mac' ? 'Portail MAC' : 'Playlist M3U'; }
   const lines = [];
   if (acctInfo && acctInfo.exp) lines.push('Expire le ' + acctInfo.exp.toLocaleDateString('fr', { day: 'numeric', month: 'short', year: 'numeric' }));
   if (acctInfo && acctInfo.max) lines.push(acctInfo.max + (acctInfo.max > 1 ? ' connexions autorisées' : ' connexion autorisée'));
@@ -1565,7 +1696,7 @@ function openAccounts() {
   $('accList').innerHTML = list.length ? list.map(a => `
     <div class="opt">
       <input type="radio" name="acc" class="chk" ${a.id === cfg.current ? 'checked' : ''} data-sw="${a.id}" aria-label="Utiliser ${esc(a.name)}">
-      <div class="grow"><b>${esc(a.name)}</b><small>${a.mode === 'xt' ? 'Xtream · ' + esc(withHttp(a.srv || '').replace(/^https?:\/\//, '')) : 'Playlist M3U'}</small></div>
+      <div class="grow"><b>${esc(a.name)}</b><small>${a.mode === 'xt' ? 'Xtream · ' + esc(withHttp(a.srv || '').replace(/^https?:\/\//, '')) : a.mode === 'mac' ? 'Portail MAC · ' + esc(a.mac || '') : 'Playlist M3U'}</small></div>
       <button class="sec" data-ed="${a.id}">Modifier</button>
       <button class="sec" data-rm="${a.id}" aria-label="Supprimer ${esc(a.name)}">🗑</button>
     </div>`).join('') : '<div class="empty">Aucun compte pour l\'instant.</div>';
@@ -1829,7 +1960,7 @@ function openSched(p) {
 }
 async function confirmSched() {
   const p = schedProg; if (!p) return;
-  const r = await post('/api/schedule/add', { name: `${p.channel} – ${p.title}`, url: p.url, start: Math.floor(p.start), stop: Math.floor(p.stop),
+  const r = await post('/api/schedule/add', { name: `${p.channel} – ${p.title}`, url: absUrl(p.url), start: Math.floor(p.start), stop: Math.floor(p.stop),
     before: Math.max(0, +$('schedBefore').value || 0), after: Math.max(0, +$('schedAfter').value || 0) });
   $('dSched').close();
   if (r.ok) { status('⏺ Enregistrement programmé : ' + p.title + ' à ' + hm(p.start)); await loadSchedules(); renderRecBadge(); }
@@ -1900,9 +2031,9 @@ function openOptions(it) {
     const k = favKey(it); isFav ? favs.delete(k) : favs.add(k); saveCfg();
     status(isFav ? 'Retiré des favoris.' : 'Ajouté aux favoris ⭐'); refreshCurrentView();
   }]);
-  if (it.type === 'live' && it.sid && xt) btns.push(['📅 Programme TV', () => { const prev = current; current = it; openEpg(); current = prev; }]);
+  if (it.type === 'live' && it.sid && (xt || stk)) btns.push(['📅 Programme TV', () => { const prev = current; current = it; openEpg(); current = prev; }]);
   if (it.type !== 'series') btns.push([it.type === 'live' ? '⏺ Enregistrer cette chaîne' : '⬇ Télécharger',
-    async () => { await post('/api/record/start', { name: title(it), url: it.url }); refreshRecs(); status('⏺ Enregistrement lancé : ' + title(it) + ' (menu Enregistr.)'); }]);
+    async () => { await post('/api/record/start', { name: title(it), url: absUrl(it.url) }); refreshRecs(); status('⏺ Enregistrement lancé : ' + title(it) + ' (menu Enregistr.)'); }]);
   if (rs && it.type !== 'live') btns.push(['✓ Marquer comme ' + (rs.done ? 'non vu' : 'vu'), () => { saveResumeEntry(resumeKey(it), rs.done ? -1 : (rs.dur || 1), rs.dur || 1, title(it)).then(refreshCurrentView); }]);
   btns.push(['Fermer', null]);
   $('optBtns').innerHTML = btns.map((b, i) => `<button class="${i ? 'sec' : ''}" data-ob="${i}">${esc(b[0])}</button>`).join('');
@@ -2017,7 +2148,7 @@ async function castPlay(it, startAt, transcode) {
   const live = it.type === 'live';
   const dur = (resumeMap[resumeKey(it)] || {}).dur || (it._info && it._info.duration) || 0;
   castCurrent = { url: it.url, title: title(it), live, it, transcode: !!transcode };
-  await post('/api/cast/play', { url: it.url, title: title(it), live, kind: kind(it.url), startAt: startAt || 0, duration: dur, transcode: !!transcode, audio: 0 });
+  await post('/api/cast/play', { url: absUrl(it.url), title: title(it), live, kind: kind(it.url), startAt: startAt || 0, duration: dur, transcode: !!transcode, audio: 0 });
   stop();
   status('📺 Sur la TV : ' + title(it));
   await castStatus();

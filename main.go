@@ -106,6 +106,13 @@ var client = &http.Client{
 }
 
 func get(ctx context.Context, u string, hdr http.Header) (*http.Response, error) {
+	if isStalker(u) { // portail MAC : on demande d'abord le lien de lecture
+		real, err := realURL(ctx, u)
+		if err != nil {
+			return nil, err
+		}
+		u = real
+	}
 	req, err := http.NewRequestWithContext(ctx, "GET", u, nil)
 	if err != nil {
 		return nil, err
@@ -673,6 +680,7 @@ func main() {
 	scheduleAPI(mux)
 	castAPI(mux)
 	diagAPI(mux)
+	stalkerAPI(mux)
 
 	// Protection : seules les requêtes venant de notre propre fenêtre sont acceptées.
 	host := ln.Addr().String()

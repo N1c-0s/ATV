@@ -40,7 +40,10 @@ object Diag {
     }
 
     /** À appeler hors du fil principal (accès réseau). */
-    fun run(ctx: Context, url: String): Result {
+    fun run(ctx: Context, urlIn: String): Result {
+        val url = if (Stalker.isStalker(urlIn)) {
+            try { Stalker.realUrl(urlIn) } catch (_: Exception) { return if (!networkUp(ctx)) of("E01") else of("E04") }
+        } else urlIn
         if (!url.startsWith("http://") && !url.startsWith("https://")) return of("E05")
         if (!networkUp(ctx)) return of("E01")
         val client = Net.client.newBuilder().callTimeout(7, TimeUnit.SECONDS).build()

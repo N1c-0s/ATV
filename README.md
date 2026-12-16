@@ -38,6 +38,7 @@ Chaque modification envoyée sur `main` recompile automatiquement les trois vers
   dans son navigateur internet, saisit un code, et TVoilà (PC ou téléphone) y envoie les vidéos ; télécommande à l'écran,
   son converti par FFmpeg sur Windows si la TV n'a pas de son
 - **Chromecast** depuis le lecteur Android
+- **Portail MAC** (Stalker / boîtiers MAG) : adresse du portail + adresse MAC, en plus de Xtream Codes et M3U
 - Bouton **Actualiser la playlist** avec le nombre de nouveautés
 - **Diagnostic** quand une vidéo ne démarre pas après 5 s : codes E01 (pas d'Internet) à E07 (flux qui ne démarre pas)
 - **Menu d'options** (appui long sur OK, touche Menu, appui long au doigt, clic droit) : favoris, lire, reprendre, programme, enregistrer
@@ -55,6 +56,7 @@ resume.go     Reprise de lecture
 schedule.go   Enregistrements programmés
 castserver.go Diffusion vers le navigateur d'une TV (web/tv.html)
 diag.go       Diagnostic des flux (codes E01 à E07)
+stalker.go    Portail MAC (Stalker) : jeton, listes, liens de lecture
 android/      Application Android (Kotlin) : WebView + moteur local avec la même API, lecteur Media3
 brand/        Logo, icônes et bannière (SVG et PNG)
 docs/         Notes techniques

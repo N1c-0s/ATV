@@ -38,7 +38,7 @@
     <div style="display:flex;flex-direction:column;gap:14px">
       <h1>Ajouter mon abonnement sur la TV</h1>
       <p>Remplis ce formulaire sur ton téléphone : la TV le reçoit tout de suite et charge tes chaînes.</p>
-      <div class="tabs"><button type="button" class="on" data-m="xt">Xtream Codes</button><button type="button" data-m="m3u">Lien M3U</button></div>
+      <div class="tabs"><button type="button" class="on" data-m="xt">Xtream Codes</button><button type="button" data-m="m3u">Lien M3U</button><button type="button" data-m="mac">Portail MAC</button></div>
       <label for="name">Nom du compte (facultatif)</label>
       <input id="name" placeholder="Ex. : Salon" autocomplete="off">
       <div id="pXt" style="display:flex;flex-direction:column;gap:14px">
@@ -48,6 +48,12 @@
         <input id="user" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off">
         <label for="pass">Mot de passe</label>
         <input id="pass" type="password" autocomplete="off">
+      </div>
+      <div id="pMac" hidden style="display:flex;flex-direction:column;gap:14px">
+        <label for="portal">Adresse du portail</label>
+        <input id="portal" placeholder="http://serveur.com:8080/c/" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false">
+        <label for="mac">Adresse MAC</label>
+        <input id="mac" placeholder="00:1A:79:XX:XX:XX" autocapitalize="characters" autocorrect="off" spellcheck="false" style="text-transform:uppercase">
       </div>
       <div id="pM3u" hidden style="display:flex;flex-direction:column;gap:14px">
         <label for="m3u">Adresse de la playlist</label>
@@ -69,14 +75,17 @@ const $ = id => document.getElementById(id);
 document.querySelectorAll('[data-m]').forEach(b => b.onclick = () => {
   mode = b.dataset.m;
   document.querySelectorAll('[data-m]').forEach(x => x.classList.toggle('on', x === b));
-  $('pXt').hidden = mode !== 'xt'; $('pM3u').hidden = mode !== 'm3u';
+  $('pXt').hidden = mode !== 'xt'; $('pM3u').hidden = mode !== 'm3u'; $('pMac').hidden = mode !== 'mac';
 });
 function show(t, ok) { $('msg').textContent = t; $('msg').className = 'msg ' + (ok ? 'ok' : 'err'); $('msg').hidden = false; }
 $('f').onsubmit = async e => {
   e.preventDefault();
-  const a = { mode, name: $('name').value.trim(), srv: $('srv').value.trim(), user: $('user').value.trim(), pass: $('pass').value, m3u: $('m3u').value.trim() };
+  const a = { mode, name: $('name').value.trim(), srv: $('srv').value.trim(), user: $('user').value.trim(), pass: $('pass').value, m3u: $('m3u').value.trim(),
+    portal: $('portal').value.trim(), mac: $('mac').value.trim().toUpperCase() };
   if (mode === 'xt' && !(a.srv && a.user && a.pass)) return show('Remplis le serveur, le nom d\'utilisateur et le mot de passe.');
   if (mode === 'm3u' && !a.m3u) return show('Colle l\'adresse de ta playlist M3U.');
+  if (mode === 'mac' && !(a.portal && a.mac)) return show('Remplis l\'adresse du portail et l\'adresse MAC.');
+  if (mode === 'mac' && !/^([0-9A-F]{2}[:-]?){5}[0-9A-F]{2}$/.test(a.mac)) return show('L\'adresse MAC doit ressembler à 00:1A:79:12:34:56.');
   $('go').disabled = true; $('go').textContent = 'Envoi…';
   try {
     const r = await fetch(location.pathname.replace(/\/$/, '') + '/send', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(a) });

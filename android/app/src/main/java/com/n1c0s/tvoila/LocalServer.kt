@@ -72,8 +72,18 @@ class LocalServer(private val ctx: Context, private val recorder: Recorder) : Na
         if (origin != null && origin != "http://$host") return text(403, "interdit")
 
         return try {
+            if (s.uri.startsWith("/stalker/play/")) {   // portail MAC : lien demandé au portail puis flux relayé
+                val real = try { Stalker.realUrl(s.uri + "?" + (s.queryParameterString ?: "")) } catch (e: Exception) { return text(502, e.message ?: Net.friendly(e)) }
+                return proxy(s, "/proxy?u=", real)
+            }
             when (val path = s.uri) {
                 "/proxy" -> proxy(s)
+                "/api/stalker" -> { val b = bodyJson(s)
+                    try { text(200, Stalker.call(b.anyCase("portal"), b.anyCase("mac"), b.anyCase("q")), "application/json; charset=utf-8") }
+                    catch (e: Stalker.PortalException) { text(502, e.message ?: "") } catch (e: Exception) { text(502, Net.friendly(e)) } }
+                "/stalker/epg" -> { val p = s.parameters
+                    try { json(Stalker.epg(p["p"]?.firstOrNull() ?: "", p["m"]?.firstOrNull() ?: "", p["ch"]?.firstOrNull() ?: "")) }
+                    catch (e: Exception) { text(502, e.message ?: Net.friendly(e)) } }
                 "/api/ping", "/api/info" -> json(JSONObject().put("platform", "android").put("author", "N1c-0s")
                     .put("version", try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName } catch (_: Exception) { "" }))
                 "/api/config" -> configApi(s)
@@ -158,8 +168,8 @@ class LocalServer(private val ctx: Context, private val recorder: Recorder) : Na
         return r
     }
 
-    fun proxy(s: IHTTPSession, prefix: String = "/proxy?u="): Response {
-        val target = s.parameters["u"]?.firstOrNull() ?: ""
+    fun proxy(s: IHTTPSession, prefix: String = "/proxy?u=", targetIn: String? = null): Response {
+        val target = targetIn ?: s.parameters["u"]?.firstOrNull() ?: ""
         if (!target.startsWith("http://") && !target.startsWith("https://")) return text(400, "adresse invalide")
         val resp = try { Net.get(target, s.headers["range"]) } catch (e: Exception) { return text(502, Net.friendly(e)) }
         val body = resp.body ?: run { resp.close(); return text(502, "réponse vide") }

@@ -220,6 +220,9 @@ func ffProbe(ctx context.Context, src string) (*ProbeResult, error) {
 func handleTranscode(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	src := q.Get("u")
+	if real, err := realURL(r.Context(), src); err == nil {
+		src = real
+	}
 	if !strings.HasPrefix(src, "http://") && !strings.HasPrefix(src, "https://") {
 		http.Error(w, "adresse invalide", 400)
 		return
@@ -291,7 +294,12 @@ func ffAPI(mux *http.ServeMux) {
 			http.Error(w, "module audio non installé", 503)
 			return
 		}
-		res, err := ffProbe(r.Context(), p.URL)
+		src, err := realURL(r.Context(), p.URL)
+		if err != nil {
+			http.Error(w, friendly(err), 502)
+			return
+		}
+		res, err := ffProbe(r.Context(), src)
 		if err != nil {
 			http.Error(w, err.Error(), 502)
 			return
