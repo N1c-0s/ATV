@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TVoilà pour Meta Quest (Horizon OS) : appli Android 2D affichée dans une grande fenêtre dans le casque. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <application>
+        <!-- Casques pris en charge (liste de Meta) -->
+        <meta-data android:name="com.oculus.supportedDevices"
+            android:value="quest2|questpro|quest3|quest3s|vrglasses" />
+
+        <!-- Pas de Google Play Services sur le Quest : pas de Chromecast -->
+        <meta-data android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME"
+            tools:node="remove" />
+
+        <!-- Fenêtre en paysage, taille conseillée par Meta ; assez large pour l'interface « ordinateur » -->
+        <activity android:name=".MainActivity" android:screenOrientation="landscape" tools:ignore="DiscouragedApi">
+            <layout android:defaultWidth="1024dp" android:defaultHeight="640dp"
+                android:minWidth="840dp" android:minHeight="500dp" />
+        </activity>
+        <activity android:name=".PlayerActivity">
+            <layout android:defaultWidth="1024dp" android:defaultHeight="640dp"
+                android:minWidth="640dp" android:minHeight="400dp" />
+        </activity>
+    </application>
+</manifest>

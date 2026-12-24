@@ -38,13 +38,22 @@ android {
         create("phone") {
             dimension = "device"
             buildConfigField("boolean", "IS_TV", "false")
+            buildConfigField("boolean", "IS_QUEST", "false")
             resValue("string", "app_name", "TVoilà")
         }
         create("tv") {
             dimension = "device"
             // même identifiant que la version téléphone : l'APK TV remplace (met à jour) TVoilà déjà installé sur la TV
             buildConfigField("boolean", "IS_TV", "true")
+            buildConfigField("boolean", "IS_QUEST", "false")
             resValue("string", "app_name", "TVoilà TV")
+        }
+        create("quest") {
+            dimension = "device"
+            // Meta Quest (Horizon OS) : appli Android affichée dans une fenêtre dans le casque
+            buildConfigField("boolean", "IS_TV", "false")
+            buildConfigField("boolean", "IS_QUEST", "true")
+            resValue("string", "app_name", "TVoilà")
         }
     }
 

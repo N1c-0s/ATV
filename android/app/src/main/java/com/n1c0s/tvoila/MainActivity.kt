@@ -82,7 +82,7 @@ class MainActivity : ComponentActivity() {
             insets
         }
 
-        web.loadUrl(app.server.address + if (BuildConfig.IS_TV) "?tv=1" else "")
+        web.loadUrl(app.server.address + if (BuildConfig.IS_TV) "?tv=1" else if (BuildConfig.IS_QUEST) "?quest=1" else "")
         web.requestFocus()
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {

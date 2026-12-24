@@ -940,41 +940,8 @@ renderHome = function () {
 const _upd = updateAcctCard;
 updateAcctCard = function () { _upd.apply(this, arguments); const a = document.getElementById('tvAcct'), acc = curAcc(); if (a) a.textContent = acc ? (acc.name || acc.user || '') : ''; };
 
-// ---------- ajouter son abonnement avec le téléphone (QR code) ----------
-let qrPoll = 0, qrGot = false;
-T.qr = async () => {
-  const d = $t('#dQr');
-  $t('#qrImg').textContent = '…'; $t('#qrUrl').textContent = ''; $t('#qrState').textContent = 'Préparation…';
-  qrGot = false;
-  if (!d.open) d.showModal();
-  setTimeout(() => d.querySelector('.row button').focus(), 30);
-  let st;
-  try { const r = await fetch('/api/setup/start', { method: 'POST' }); if (!r.ok) throw new Error(await r.text()); st = await r.json(); }
-  catch (e) { $t('#qrState').textContent = '⚠ ' + (e.message || 'Impossible de préparer le QR code.'); return; }
-  const url = (st.urls || [])[0];
-  if (!url) { $t('#qrState').textContent = "⚠ La TV n'est pas connectée à un réseau Wi-Fi ou Ethernet."; return; }
-  const q = qrcode(0, 'M'); q.addData(url); q.make();
-  $t('#qrImg').innerHTML = q.createSvgTag({ cellSize: 6, margin: 0, scalable: true });
-  const sv = $t('#qrImg svg'); if (sv) { sv.style.width = '100%'; sv.style.height = '100%'; }
-  $t('#qrUrl').textContent = url;
-  $t('#qrState').textContent = 'En attente du téléphone…';
-  clearInterval(qrPoll);
-  qrPoll = setInterval(async () => {
-    if (!d.open) return clearInterval(qrPoll);
-    let p; try { p = await (await fetch('/api/setup/poll')).json(); } catch { return; }
-    if (p.opened && !p.account) $t('#qrState').textContent = '✔ Téléphone connecté : remplis le formulaire…';
-    if (p.account) {
-      clearInterval(qrPoll); qrGot = true;
-      const a = p.account, m = ['m3u', 'mac'].includes(a.mode) ? a.mode : 'xt';
-      const l = { mode: m, name: a.name || (m === 'm3u' ? 'Playlist M3U' : m === 'mac' ? 'Portail MAC' : a.user), srv: a.srv || '', user: a.user || '', pass: a.pass || '', m3u: a.m3u || '',
-        portal: a.portal || '', mac: String(a.mac || '').toUpperCase() };
-      l.id = 'a' + Date.now().toString(36);
-      cfg.accounts = [...accounts(), l]; cfg.current = l.id; saveCfg();
-      d.close(); updateAcctCard(); loadPlaylist(l);
-    }
-  }, 1500);
-};
-$t('#dQr').addEventListener('close', () => { clearInterval(qrPoll); if (!qrGot) fetch('/api/setup/stop', { method: 'POST' }).catch(() => {}); });
+// Ajout d'abonnement par QR code : fonction commune dans index.html (aussi pour Meta Quest)
+T.qr = () => qrSetup();
 
 show('home');
 setTimeout(() => { const a = document.activeElement; if (!a || a === document.body || !document.getElementById('tv').contains(a)) T.restore(); }, 400);

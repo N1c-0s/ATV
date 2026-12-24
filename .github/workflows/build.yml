@@ -73,12 +73,14 @@ jobs:
         run: |
           cp android/app/build/outputs/apk/phone/release/app-phone-release.apk TVoila.apk
           cp android/app/build/outputs/apk/tv/release/app-tv-release.apk TVoila-TV.apk
+          cp android/app/build/outputs/apk/quest/release/app-quest-release.apk TVoila-Quest.apk
       - uses: actions/upload-artifact@v4
         with:
           name: TVoila-android
           path: |
             TVoila.apk
             TVoila-TV.apk
+            TVoila-Quest.apk
 
   release:
     name: Publication
@@ -93,6 +95,7 @@ jobs:
           mv TVoila.exe TVoila-Windows.exe
           mv TVoila.apk TVoila-Android.apk
           mv TVoila-TV.apk TVoila-AndroidTV.apk
+          mv TVoila-Quest.apk TVoila-MetaQuest.apk
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.${{ github.run_number }}
@@ -101,6 +104,10 @@ jobs:
           body: |
             ## 💻 Windows
             **TVoila-Windows.exe** : Windows 10 et 11. Rien à installer, double-clique pour lancer.
+
+            ## 🥽 Meta Quest
+            **TVoila-MetaQuest.apk** : Quest 2, 3, 3S et Pro. Grande fenêtre dans le casque, agrandissable en écran de cinéma.
+            À installer avec SideQuest (mode développeur) ou un gestionnaire de fichiers du Horizon Store.
 
             ## 🐧 Linux (Debian, Ubuntu, Linux Mint, Raspberry Pi OS…)
             **TVoila-Linux-amd64.deb** : PC 64 bits. **TVoila-Linux-arm64.deb** : Raspberry Pi 4/5 et autres ARM 64 bits.
@@ -119,5 +126,6 @@ jobs:
             TVoila-Windows.exe
             TVoila-Android.apk
             TVoila-AndroidTV.apk
+            TVoila-MetaQuest.apk
             TVoila-Linux-amd64.deb
             TVoila-Linux-arm64.deb

@@ -255,7 +255,7 @@
   body.tv .optbtns button { padding:16px 20px; font-size:21px; }
   body.tv dialog button:focus { outline:4px solid var(--acc); outline-offset:2px; }
 
-  .tvonly { display:none; } body.tv .tvonly { display:block; }
+  .tvonly { display:none; } body.tv .tvonly, body.quest .tvonly { display:block; }
   /* ---------- petits écrans : barre de navigation en bas ---------- */
   @media (max-width: 820px) {
     body { flex-direction:column-reverse; }
@@ -386,7 +386,7 @@
 
 <dialog id="dLoad">
   <h3 id="loadTitle">Ajouter un compte</h3>
-  <button class="tvonly" onclick="dLoad.close(); TVUI.qr()" style="width:100%;margin:4px 0 10px">📱 Remplir depuis mon téléphone (QR code)</button>
+  <button class="tvonly" onclick="dLoad.close(); qrSetup()" style="width:100%;margin:4px 0 10px">📱 Remplir depuis mon téléphone (QR code)</button>
   <label>Nom du compte</label>
   <input id="accName" placeholder="Ex. : Salon, Abonnement principal…">
   <div class="tabs" style="margin-top:12px">
@@ -759,6 +759,43 @@ async function loadEpisodes(sr) {
   eps.forEach(e => e.parent = sr);
   sr.episodes = eps.sort((a, b) => a.season - b.season || a.num - b.num);
 }
+
+// ================= Ajouter son abonnement avec le téléphone (QR code : TV et Meta Quest) =================
+let qrPoll = 0, qrGot = false;
+async function qrSetup() {
+  const d = document.querySelector('#dQr');
+  document.querySelector('#qrImg').textContent = '…'; document.querySelector('#qrUrl').textContent = ''; document.querySelector('#qrState').textContent = 'Préparation…';
+  qrGot = false;
+  if (!d.open) d.showModal();
+  setTimeout(() => d.querySelector('.row button').focus(), 30);
+  let st;
+  try { const r = await fetch('/api/setup/start', { method: 'POST' }); if (!r.ok) throw new Error(await r.text()); st = await r.json(); }
+  catch (e) { document.querySelector('#qrState').textContent = '⚠ ' + (e.message || 'Impossible de préparer le QR code.'); return; }
+  const url = (st.urls || [])[0];
+  if (!url) { document.querySelector('#qrState').textContent = "⚠ Cet appareil n'est pas connecté à un réseau Wi-Fi ou Ethernet."; return; }
+  const q = qrcode(0, 'M'); q.addData(url); q.make();
+  document.querySelector('#qrImg').innerHTML = q.createSvgTag({ cellSize: 6, margin: 0, scalable: true });
+  const sv = document.querySelector('#qrImg svg'); if (sv) { sv.style.width = '100%'; sv.style.height = '100%'; }
+  document.querySelector('#qrUrl').textContent = url;
+  document.querySelector('#qrState').textContent = 'En attente du téléphone…';
+  clearInterval(qrPoll);
+  qrPoll = setInterval(async () => {
+    if (!d.open) return clearInterval(qrPoll);
+    let p; try { p = await (await fetch('/api/setup/poll')).json(); } catch { return; }
+    if (p.opened && !p.account) document.querySelector('#qrState').textContent = '✔ Téléphone connecté : remplis le formulaire…';
+    if (p.account) {
+      clearInterval(qrPoll); qrGot = true;
+      const a = p.account, m = ['m3u', 'mac'].includes(a.mode) ? a.mode : 'xt';
+      const l = { mode: m, name: a.name || (m === 'm3u' ? 'Playlist M3U' : m === 'mac' ? 'Portail MAC' : a.user), srv: a.srv || '', user: a.user || '', pass: a.pass || '', m3u: a.m3u || '',
+        portal: a.portal || '', mac: String(a.mac || '').toUpperCase() };
+      l.id = 'a' + Date.now().toString(36);
+      cfg.accounts = [...accounts(), l]; cfg.current = l.id; saveCfg();
+      d.close(); updateAcctCard(); loadPlaylist(l);
+    }
+  }, 1500);
+}
+window.addEventListener('DOMContentLoaded', () => document.querySelector('#dQr').addEventListener('close', () => { clearInterval(qrPoll); if (!qrGot) fetch('/api/setup/stop', { method: 'POST' }).catch(() => {}); }));
+
 
 // ================= Portail MAC (Stalker / boîtiers MAG) =================
 async function stkQ(q) {
@@ -1841,7 +1878,8 @@ function renderHome() {
     $('home').innerHTML = `<div class="welcome"><img src="logo-mark.svg" alt=""><h1><span style="color:var(--acc)">TV</span>oilà</h1>
       <p>Ajoute ton abonnement (Xtream Codes, playlist M3U ou portail MAC) pour retrouver tes chaînes, tes films et tes séries.</p>
       <button onclick="openLoad()" style="padding:11px 20px">＋ Ajouter mon abonnement</button>
-      <button class="sec" onclick="$('file').click()">📄 Ouvrir un fichier .m3u</button></div>`;
+      <button class="sec" onclick="$('file').click()">📄 Ouvrir un fichier .m3u</button>
+      <button class="sec tvonly" style="margin:10px auto 0" onclick="qrSetup()">📱 Avec mon téléphone (QR code)</button></div>`;
     return;
   }
   let html = '';
@@ -2239,6 +2277,10 @@ document.querySelectorAll('dialog').forEach(d => d.addEventListener('close', () 
 
 // ================= Démarrage =================
 if (window.AndroidPlayer) document.body.classList.add('android');
+if (/[?&]quest=1/.test(location.search)) {   // Meta Quest : fenêtre dans le casque, pointeur des manettes
+  document.body.classList.add('quest');
+  document.write('<script src="qrcode.js"><\/script>');
+}
 if (/[?&]tv=1/.test(location.search)) {
   document.body.classList.add('tv');
   document.head.insertAdjacentHTML('beforeend', '<link rel="stylesheet" href="tvui.css">');
